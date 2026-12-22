@@ -20,11 +20,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Unit tests
+        run: npm test
+
       - name: Build static site (dist/)
         run: npm run build
 
       - name: Verify Pages bundle
         run: npm run verify:pages
+
+      - name: Browser smoke test (fake webcam)
+        run: npm run test:browser
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_PAGES_ENABLE == 'true'
