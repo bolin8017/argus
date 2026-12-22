@@ -28,14 +28,14 @@ const useWorker = (name) => `{
 test('says so when inference keeps failing, and can start again', async () => {
   const { page } = await openApp(browser, server.url, useWorker('failing-inference-worker.js'));
   await startDetecting(page);
-  await waitForUi(page, () => document.getElementById('status').dataset.tone === 'error', 25_000);
+  await waitForUi(page, () => document.documentElement.dataset.phase === 'failed', 25_000);
 
   const ui = await readUi(page);
-  assert.equal(ui.status, 'detection stopped: simulated inference failure');
-  assert.equal(ui.lamp, 'failed');
+  assert.match(ui.detail, /偵測模型一直出錯/);
+  assert.match(ui.error, /simulated inference failure/);
 
   await startDetecting(page);
-  assert.equal((await readUi(page)).status, 'running');
+  assert.equal((await readUi(page)).phase, 'watching');
   await page.close();
 });
 
@@ -44,7 +44,7 @@ test('falls back to WASM when WebGPU cannot start', async () => {
   await startDetecting(page);
 
   const ui = await readUi(page);
-  assert.equal(ui.status, 'running');
+  assert.equal(ui.phase, 'watching');
   assert.equal(ui.backend, 'wasm');
   await page.close();
 });
@@ -54,7 +54,7 @@ test('pauses honestly in browsers that stop video frames in hidden tabs', async 
     delete window.MediaStreamTrackProcessor; // as in Firefox
   });
   await startDetecting(page);
-  assert.equal((await readUi(page)).status, 'running (pauses while this tab is hidden)');
+  assert.match((await readUi(page)).detail, /切到別的分頁會暫停偵測/);
 
   await whileHidden(page, async () => {
     await sleep(11_000); // longer than the stall limit: a pause is not a failure
@@ -65,7 +65,7 @@ test('pauses honestly in browsers that stop video frames in hidden tabs', async 
   await sleep(2000);
   const ui = await readUi(page);
   assert.ok(ui.results > from, 'detection resumes when the tab is visible again');
-  assert.match(ui.status, /^running/);
+  assert.equal(ui.phase, 'watching');
   assert.equal(ui.title.startsWith('已暫停'), false);
   await page.close();
 });

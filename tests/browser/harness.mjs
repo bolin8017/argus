@@ -51,6 +51,7 @@ export async function launchChrome(webcam = 'webcam-person.mjpeg') {
 export async function openApp(browser, url, setup) {
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(() => {
+    localStorage.clear(); // settings changed by an earlier test
     window.__workers = 0;
     window.__results = 0;
     window.Worker = class extends Worker {
@@ -72,11 +73,16 @@ export async function openApp(browser, url, setup) {
 
 export const readUi = (page) =>
   page.evaluate(() => ({
-    status: document.getElementById('status').textContent,
-    lamp: document.getElementById('presence-lamp').dataset.state,
+    phase: document.documentElement.dataset.phase,
+    level: document.documentElement.dataset.level,
+    ground: document.documentElement.dataset.ground,
+    headline: document.getElementById('headline').textContent,
+    detail: document.getElementById('detail').textContent,
+    error: document.getElementById('hud-error').textContent,
+    log: [...document.querySelectorAll('#log-list .log-what')].map((el) => el.textContent),
     backend: document.getElementById('hud-backend').textContent,
     tracks: document.getElementById('hud-tracks').textContent,
-    canStart: !document.getElementById('start').disabled,
+    canStart: !document.getElementById('start').disabled && !document.getElementById('start').hidden,
     title: document.title,
     hidden: document.hidden,
     workers: window.__workers,

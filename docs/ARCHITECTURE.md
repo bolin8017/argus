@@ -26,7 +26,7 @@ webcam frame
   -> channels
        sound
        Web Notification
-       visual lamp
+       page color
 ```
 
 Detection runs in a worker because browsers stop a hidden page's video callbacks and animation frames, but not its workers. Results are capped at about 15 per second to keep an all-day session light.
@@ -38,7 +38,7 @@ Detection runs in a worker because browsers stop a hidden page's video callbacks
 
 ### When detection ends on its own
 
-The status line never stays at `running` when nothing is being detected. The page stops the session, shows the reason, sets the lamp and tab title to `偵測中斷`, and uses every enabled alert channel once when:
+The page never claims to be watching when nothing is being detected. It stops the session, turns gray, shows the problem and what to do about it in the headline, the line below and the tab title, and uses every enabled alert channel once when:
 
 - the camera is disconnected,
 - no result arrives for 10 seconds, whether from missing frames or failing inference,
@@ -47,6 +47,17 @@ The status line never stays at `running` when nothing is being detected. The pag
 After a stall or a crash, the next start loads a fresh worker. WebGPU falls back to WASM the same way: each attempt gets its own worker, because a failed WebGPU start leaves ONNX Runtime unusable in the worker it ran in.
 
 The visible video is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
+
+## Page as Status Light
+
+`src/ui/status-view.js` owns everything that shows state: ground color, headline, eye, tab title and tab icon. It combines a phase (`idle`, `starting`, `watching`, `failed`) with the alert level, and writes three attributes on `<html>`:
+
+- `data-phase` and `data-level` are always true.
+- `data-ground` picks the colors in `app.css`. With the color channel off it stays at the phase, so the page, tab title and tab icon keep calm while the headline still tells the truth.
+
+Each state has one ground and one ink, with a contrast of at least 4.5:1 for all text. The eye turns to the nearest person who can raise an alert, which also shows where they are when the camera picture is hidden.
+
+People are marked by box only. The face box is drawn on `tests/face.html`, not in the app, where the label says whether a face is visible.
 
 ## Alert Model
 
@@ -95,13 +106,13 @@ argus/
   public/_headers         # Cloudflare Pages COOP/COEP/CORP headers
   wrangler.toml           # Pages output directory and project name
   src/
-    app.js                # Camera, session state, HUD, presence tick
+    app.js                # Camera, session state, presence tick, log and statistics
     worker/               # Detection worker and its page-side engine
     detector/             # ORT loader and YOLO post-processing
     tracker/              # ByteTrack-lite implementation
     pipeline/             # Person and face pipelines
     presence/             # Alert settings, state, coordinator, channels
-    ui/                   # Overlay and display settings
+    ui/                   # Status view, eye, messages, overlay, styles and display font
   scripts/
     fetch-model.mjs       # Download and verify YOLO weights
     vendor-ort.mjs        # Stage ONNX Runtime Web files

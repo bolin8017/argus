@@ -15,7 +15,7 @@ export class DetectionEngine {
   /**
    * @param {object} handlers
    * @param {(result: { tracks: any[], faces: any[], detectMs: number, faceMs: number }) => void} handlers.onResult
-   * @param {(reason: string) => void} handlers.onFailure detection has ended and needs a new start
+   * @param {(cause: 'no-frames' | 'inference' | 'crash', message: string) => void} handlers.onFailure detection has ended and needs a new start
    */
   constructor({ onResult, onFailure }) {
     this.onResult = onResult;
@@ -41,7 +41,7 @@ export class DetectionEngine {
       try {
         await initWorker(worker, backend);
         worker.onmessage = ({ data }) => this._onMessage(data);
-        worker.onerror = (e) => this._fail(e.message || 'the detection worker crashed');
+        worker.onerror = (e) => this._fail('crash', e.message || 'the detection worker crashed');
         this._worker = worker;
         this.backend = backend;
         return;
@@ -83,7 +83,7 @@ export class DetectionEngine {
   _onMessage(msg) {
     if (!this._running || msg.session !== this._session) return;
     if (msg.type === 'stalled') {
-      this._fail(msg.message);
+      this._fail(msg.cause, msg.message);
       return;
     }
     if (msg.type === 'result') this.onResult(msg);
@@ -91,11 +91,11 @@ export class DetectionEngine {
   }
 
   /** Drop the worker as well: whatever broke may have left it unusable. */
-  _fail(reason) {
+  _fail(cause, message) {
     this._worker?.terminate();
     this._worker = null;
     this.stop();
-    this.onFailure(reason);
+    this.onFailure(cause, message);
   }
 
   _requestFrame() {

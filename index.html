@@ -1,375 +1,134 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-phase="idle" data-level="none" data-ground="idle">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Argus — person + face</title>
-    <style>
-      :root {
-        color-scheme: dark;
-        --bg: #0f1115;
-        --fg: #e8eaed;
-        --muted: #9aa0a6;
-        --panel: #161a22;
-        --panel-2: #1f242e;
-        --accent: #22d3ee;
-        --danger: #f87171;
-        --ok: #34d399;
-      }
-      * { box-sizing: border-box; }
-      html, body { background: var(--bg); color: var(--fg); }
-      body {
-        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        margin: 0;
-        padding: 16px;
-        min-height: 100vh;
-      }
-      header {
-        display: flex;
-        gap: 12px;
-        align-items: baseline;
-        margin-bottom: 12px;
-      }
-      header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-      header .sub { color: var(--muted); font-size: 0.85rem; }
-
-      .stage {
-        position: relative;
-        width: 100%;
-        max-width: 1280px;
-        margin: 0 auto;
-        background: #000;
-        border-radius: 8px;
-        overflow: hidden;
-        aspect-ratio: 16 / 9;
-      }
-      .stage video,
-      .stage canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-      .stage video {
-        /* Self-view mirroring. The detector reads the un-mirrored raw frame. */
-        transform: scaleX(-1);
-      }
-      .stage canvas {
-        /* Overlay handles its own mirror internally so labels stay readable. */
-        pointer-events: none;
-      }
-
-      .stage.stage--preview-hidden video,
-      .stage.stage--preview-hidden canvas,
-      .stage.stage--preview-hidden .hud {
-        visibility: hidden;
-        pointer-events: none;
-      }
-      .stage-preview-placeholder {
-        display: none;
-        position: absolute;
-        inset: 0;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 24px;
-        text-align: center;
-        color: var(--muted);
-        font-size: 0.9rem;
-        z-index: 1;
-      }
-      .stage.stage--preview-hidden .stage-preview-placeholder {
-        display: flex;
-      }
-      .stage.stage--preview-hidden {
-        min-height: 120px;
-        aspect-ratio: auto;
-        max-height: 200px;
-      }
-
-      .hud {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        display: grid;
-        grid-template-columns: auto auto;
-        gap: 2px 12px;
-        padding: 10px 12px;
-        background: rgba(15, 17, 21, 0.65);
-        backdrop-filter: blur(4px);
-        border-radius: 6px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 12px;
-        color: var(--fg);
-        z-index: 2;
-      }
-      .hud .k { color: var(--muted); }
-      .hud .v { font-weight: 600; }
-
-      .controls {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        margin-top: 12px;
-        max-width: 1280px;
-        margin-inline: auto;
-      }
-      button {
-        appearance: none;
-        border: 1px solid #2a3140;
-        background: var(--panel);
-        color: var(--fg);
-        font: inherit;
-        padding: 8px 14px;
-        border-radius: 6px;
-        cursor: pointer;
-      }
-      button:hover:not(:disabled) { background: var(--panel-2); }
-      button:disabled { opacity: 0.5; cursor: not-allowed; }
-      #start { border-color: #1f5563; color: var(--accent); }
-
-      .ui-show-video-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.88rem;
-        color: var(--muted);
-        cursor: pointer;
-        margin-left: 4px;
-      }
-      .ui-show-video-label input { cursor: pointer; }
-
-      #status {
-        margin-left: 8px;
-        font-size: 0.85rem;
-        color: var(--muted);
-      }
-      #status[data-tone="good"] { color: var(--ok); }
-      #status[data-tone="error"] { color: var(--danger); }
-
-      .stage.presence-present {
-        box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(34, 211, 238, 0.25);
-      }
-      .stage.presence-face {
-        box-shadow: 0 0 0 2px var(--danger), 0 0 24px rgba(248, 113, 113, 0.25);
-      }
-
-      .presence-lamp {
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        z-index: 3;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 12px;
-        background: rgba(15, 17, 21, 0.75);
-        backdrop-filter: blur(4px);
-        border-radius: 6px;
-        font-size: 12px;
-        font-weight: 600;
-      }
-      .presence-lamp .dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--muted);
-        box-shadow: 0 0 0 2px rgba(154, 160, 166, 0.35);
-      }
-      .presence-lamp[data-state="person"] .dot {
-        background: var(--accent);
-        box-shadow: 0 0 8px rgba(34, 211, 238, 0.7);
-      }
-      .presence-lamp[data-state="face"] .dot {
-        background: var(--danger);
-        box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
-      }
-      .presence-lamp[data-state="failed"] .dot { background: #facc15; box-shadow: 0 0 8px rgba(250, 204, 21, 0.7); }
-
-      .alert-settings {
-        max-width: 1280px;
-        margin: 16px auto 0;
-        padding: 14px 16px;
-        background: var(--panel);
-        border: 1px solid #2a3140;
-        border-radius: 8px;
-      }
-      .alert-settings h2 {
-        margin: 0 0 12px;
-        font-size: 0.95rem;
-        font-weight: 600;
-      }
-      .alert-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px 20px;
-        align-items: center;
-        margin-bottom: 10px;
-      }
-      .alert-row label {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.88rem;
-        cursor: pointer;
-      }
-      .alert-row input[type="number"],
-      .alert-row select {
-        padding: 4px 8px;
-        border-radius: 4px;
-        border: 1px solid #2a3140;
-        background: var(--bg);
-        color: var(--fg);
-        font: inherit;
-      }
-      .alert-row input[type="number"] { width: 4.5rem; }
-      .alert-row input[type="range"] { width: 120px; }
-      .alert-muted {
-        color: var(--muted);
-        font-size: 0.82rem;
-      }
-      .alert-advanced {
-        margin-top: 8px;
-        padding-top: 10px;
-        border-top: 1px solid #2a3140;
-      }
-      .alert-advanced[hidden] { display: none; }
-      .alert-status {
-        margin-top: 10px;
-        font-size: 0.82rem;
-        color: var(--muted);
-      }
-      .alert-status span { margin-right: 16px; }
-      .alert-hint {
-        margin-top: 6px;
-        font-size: 0.8rem;
-        color: var(--danger);
-      }
-      .alert-hint[hidden] { display: none; }
-      #alert-sound-extras[hidden] { display: none; }
-      #alert-advanced-toggle {
-        margin-top: 4px;
-        font-size: 0.85rem;
-        padding: 4px 10px;
-      }
-
-      footer {
-        margin-top: 24px;
-        color: var(--muted);
-        font-size: 0.8rem;
-        max-width: 1280px;
-        margin-inline: auto;
-      }
-      footer code {
-        background: var(--panel);
-        padding: 1px 5px;
-        border-radius: 3px;
-      }
-    </style>
+    <title>Argus：有人走到你背後就提醒你</title>
+    <meta name="description" content="用你的攝影機看著背後，有其他人出現就提醒你。影像只在你的電腦上處理，不會上傳。">
+    <meta name="theme-color" id="theme-color" content="#dce8e2">
+    <link rel="icon" id="favicon" type="image/svg+xml" href="data:,">
+    <link rel="preload" href="/src/ui/fonts/wdxl-lubrifont-tc-subset.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/src/ui/app.css">
   </head>
   <body>
-    <header>
-      <h1>Argus</h1>
-      <span class="sub">Phase 1–2 — person (YOLO11n + ByteTrack) + face (Human / BlazeFace)</span>
+    <header class="masthead">
+      <span class="masthead-eye" data-eye></span>
+      <h1 class="display">Argus</h1>
     </header>
 
-    <div class="stage">
-      <div class="stage-preview-placeholder">
-        <span>視訊預覽已關閉</span>
-        <span class="alert-muted">鏡頭仍在背景運作，提醒功能不受影響</span>
-      </div>
-      <video id="video" muted playsinline></video>
-      <canvas id="overlay"></canvas>
-      <div class="hud" aria-live="polite">
-        <span class="k">FPS</span>            <span class="v" id="hud-fps">—</span>
-        <span class="k">detect (ms)</span>    <span class="v" id="hud-detect-ms">—</span>
-        <span class="k">face (ms)</span>      <span class="v" id="hud-face-ms">—</span>
-        <span class="k">active tracks</span>  <span class="v" id="hud-tracks">0</span>
-        <span class="k">backend</span>        <span class="v" id="hud-backend">—</span>
-      </div>
-      <div id="presence-lamp" class="presence-lamp" data-state="none" aria-label="無人">
-        <span class="dot" aria-hidden="true"></span>
-        <span class="label" aria-hidden="true"></span>
-      </div>
-    </div>
-
-    <div class="controls">
-      <button id="start">啟動</button>
-      <button id="stop" disabled>停止</button>
-      <label class="ui-show-video-label"><input type="checkbox" id="ui-show-video" checked> 顯示視訊預覽</label>
-      <span id="status">idle</span>
-    </div>
-
-    <section id="alert-settings" class="alert-settings" aria-labelledby="alert-settings-title">
-      <h2 id="alert-settings-title">通知設定</h2>
-      <div class="alert-row">
-        <label><input type="checkbox" id="alert-ch-sound" checked> 頁內提示音</label>
-        <label><input type="checkbox" id="alert-ch-notification"> 系統通知</label>
-        <label><input type="checkbox" id="alert-ch-visual" checked> 頁內燈號</label>
-      </div>
-      <div class="alert-row">
-        <label><input type="checkbox" id="alert-ignore-self" checked> 鏡頭會拍到我（不算我）</label>
-        <span class="alert-muted">最靠近鏡頭的人會當成你。你離開座位時，單獨走近的人不會觸發提醒。</span>
-      </div>
-      <div class="alert-row">
-        <label>
-          提醒模式
-          <select id="alert-mode">
-            <option value="quiet">安靜</option>
-            <option value="standard">標準</option>
-            <option value="sensitive">敏感</option>
-            <option value="custom">自訂</option>
-          </select>
-        </label>
-        <span class="alert-muted">一般使用建議選「標準」；細項調整後會變成「自訂」。</span>
-      </div>
-      <button type="button" id="alert-advanced-toggle" aria-expanded="false" aria-controls="alert-advanced">
-        進階設定
-      </button>
-      <div id="alert-advanced" class="alert-advanced" hidden>
-        <div class="alert-row">
-          <label>出現多久才提醒 <input type="number" id="alert-enter" min="0" max="5000" step="100" value="200"> ms</label>
-          <label>至少人數 <input type="number" id="alert-min-persons" min="1" max="20" value="1"></label>
-          <label>間隔秒數 <input type="number" id="alert-interval" min="0" max="300" value="10"></label>
-          <span class="alert-muted">至少人數 = 畫面上達標才通知；間隔 0 = 僅在無→有時提醒一次</span>
+    <main>
+      <section class="now" aria-label="目前狀態">
+        <p id="headline" class="headline display" role="status">有人走到你背後&#8203;就提醒你</p>
+        <p id="detail" class="detail">Argus 用你的攝影機看著背後。影像只在你的電腦上處理，不會上傳，也不會存檔。</p>
+        <div class="actions">
+          <button type="button" id="start" class="primary">開始看守</button>
+          <button type="button" id="stop" class="primary" hidden>停止看守</button>
         </div>
-        <div class="alert-row">
-          <label><input type="checkbox" id="alert-confirmed-only"> 僅使用已確認追蹤</label>
-          <label>最低信心 <input type="number" id="alert-min-score" min="0.25" max="1" step="0.05" value="0.35"></label>
-          <label>消失多久才算離開 <input type="number" id="alert-leave" min="250" max="30000" step="250" value="2000"> ms</label>
-          <label>臉部時間窗 <input type="number" id="alert-face-window" min="250" max="10000" step="250" value="2000"> ms</label>
-          <label>臉部命中次數 <input type="number" id="alert-face-hits" min="1" max="20" value="2"></label>
+        <p id="start-note" class="note">瀏覽器會先問你能不能使用攝影機，接著下載約 16 MB 的偵測模型。</p>
+      </section>
+
+      <section class="view" aria-label="攝影機畫面">
+        <div class="stage">
+          <div class="stage-eye" data-eye></div>
+          <video id="video" muted playsinline></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
         </div>
-      </div>
-      <div id="alert-sound-extras" class="alert-row">
-        <label>音量 <input type="range" id="alert-volume" min="0" max="1" step="0.05" value="0.7"></label>
-        <label>
-          測試事件
-          <select id="alert-test-event">
-            <option value="person">有人</option>
-            <option value="face">偵測到臉</option>
-          </select>
-        </label>
-        <button type="button" id="alert-test-sound">測試音</button>
-      </div>
-      <p id="alert-notif-hint" class="alert-hint" hidden>
-        系統通知已拒絕，請在瀏覽器網站設定中允許通知後重新整理。
-      </p>
-      <div class="alert-status">
-        <span>通知權限：<strong id="alert-notif-perm">—</strong></span>
-        <span>音訊：<strong id="alert-audio-status">未解鎖</strong></span>
-      </div>
-    </section>
+        <div class="view-bar">
+          <label class="switch"><input type="checkbox" role="switch" id="ui-show-video" checked><span>顯示攝影機畫面</span></label>
+          <span class="note">關掉後照樣偵測，改用眼睛圖案指出人在哪邊。</span>
+        </div>
+      </section>
+
+      <section class="log" aria-labelledby="log-title">
+        <h2 id="log-title">出現紀錄</h2>
+        <ol id="log-list" class="log-list" hidden></ol>
+        <p id="log-empty" class="note">還沒有人出現。有人來的時候，這裡會記下時間和停留多久。</p>
+        <p class="note">紀錄只留在這個分頁，關掉就消失，不存任何影像。</p>
+      </section>
+
+      <form id="alert-settings" class="settings" aria-label="提醒設定">
+        <section class="group" aria-labelledby="who-title">
+          <h2 id="who-title">誰要算進去</h2>
+          <div class="group-body">
+            <label class="switch">
+              <input type="checkbox" role="switch" id="alert-ignore-self" aria-describedby="ignore-self-note" checked>
+              <span>攝影機會拍到我，不要算我</span>
+            </label>
+            <p id="ignore-self-note" class="note">最靠近攝影機的人會當成你。你離開座位時，單獨走近的人也會被當成你，不會提醒。攝影機對著門口之類的地方時，請關掉。</p>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="how-title">
+          <h2 id="how-title">怎麼通知你</h2>
+          <div class="group-body">
+            <div class="row">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-sound" checked><span>提示音</span></label>
+              <label id="alert-sound-extras" class="volume"><span>音量</span><input type="range" id="alert-volume" min="0" max="1" step="0.05" value="0.7"></label>
+            </div>
+            <div class="row">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-visual" checked><span>整頁和分頁圖示變色</span></label>
+            </div>
+            <div class="row">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-notification" aria-describedby="alert-notif-hint"><span>系統通知</span></label>
+              <span id="alert-notif-hint" class="note"></span>
+            </div>
+            <div class="row try">
+              <span>先試一次：</span>
+              <button type="button" data-try="person">有人出現</button>
+              <button type="button" data-try="face">偵測到臉</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="mode-title">
+          <h2 id="mode-title">多快提醒你</h2>
+          <div class="group-body">
+            <div id="alert-mode" class="modes" role="radiogroup" aria-labelledby="mode-title">
+              <label><input type="radio" name="alert-mode" value="quiet"><span class="mode-name">安靜</span><span class="note" data-preset="quiet"></span></label>
+              <label><input type="radio" name="alert-mode" value="standard" checked><span class="mode-name">標準</span><span class="note" data-preset="standard"></span></label>
+              <label><input type="radio" name="alert-mode" value="sensitive"><span class="mode-name">敏感</span><span class="note" data-preset="sensitive"></span></label>
+              <label id="alert-mode-custom" hidden><input type="radio" name="alert-mode" value="custom"><span class="mode-name">自訂</span><span class="note">用你在下面調整的數字</span></label>
+            </div>
+
+            <details id="alert-advanced">
+              <summary>細部調整</summary>
+              <div class="fields">
+                <label for="alert-enter">出現多久才提醒</label>
+                <span><input type="number" id="alert-enter" min="0" max="5" step="0.1"> 秒</span>
+                <label for="alert-leave">消失多久才算離開</label>
+                <span><input type="number" id="alert-leave" min="0.25" max="30" step="0.25"> 秒</span>
+                <label for="alert-interval">人還在時，隔多久再提醒<small>填 0 就只提醒一次</small></label>
+                <span><input type="number" id="alert-interval" min="0" max="300"> 秒</span>
+                <label for="alert-min-persons">至少幾個人才提醒</label>
+                <span><input type="number" id="alert-min-persons" min="1" max="20"> 人</span>
+                <label for="alert-min-score">多像人才算<small>越高越不會誤報，也越容易漏掉</small></label>
+                <span><input type="number" id="alert-min-score" min="25" max="100" step="5"> %</span>
+                <label for="alert-face-hits">要看到幾次臉才算</label>
+                <span><input type="number" id="alert-face-hits" min="1" max="20"> 次</span>
+                <label for="alert-face-window">在多長的時間內計算次數</label>
+                <span><input type="number" id="alert-face-window" min="0.25" max="10" step="0.25"> 秒</span>
+                <label for="alert-confirmed-only">只算連續看到 3 次以上的人</label>
+                <span class="switch"><input type="checkbox" role="switch" id="alert-confirmed-only"></span>
+              </div>
+            </details>
+          </div>
+        </section>
+      </form>
+    </main>
 
     <footer>
-      Open the page over <code>http://localhost</code> (or HTTPS) and grant
-      webcam permission. On WebGPU-capable browsers (Chrome/Edge ≥ 113) the
-      backend will say <code>webgpu</code>; on Safari / Firefox without WebGPU
-      it falls back to threaded WASM (<code>wasm</code>).
-      分頁需保持開啟。Chrome／Edge 切到其他分頁或最小化後仍會繼續偵測；其他瀏覽器會暫停，分頁標題會顯示「已暫停」。
-      Mobile Safari 對相機與背景行為較嚴格。
+      <details>
+        <summary>偵測數據</summary>
+        <dl class="stats">
+          <div><dt>每秒偵測</dt><dd><span id="hud-fps">0</span> 次</dd></div>
+          <div><dt>找人耗時</dt><dd><span id="hud-detect-ms">0</span> ms</dd></div>
+          <div><dt>找臉耗時</dt><dd><span id="hud-face-ms">0</span> ms</dd></div>
+          <div><dt>畫面上的人</dt><dd><span id="hud-tracks">0</span> 人</dd></div>
+          <div><dt>運算方式</dt><dd id="hud-backend">尚未開始</dd></div>
+          <div class="stats-wide"><dt>最近一次錯誤</dt><dd id="hud-error">沒有</dd></div>
+        </dl>
+      </details>
+      <p class="note">Argus 用開源模型 YOLO11n 找人、BlazeFace 找臉。<a href="https://github.com/bolin8017/argus">在 GitHub 看原始碼</a></p>
     </footer>
 
     <script type="module" src="/src/app.js"></script>

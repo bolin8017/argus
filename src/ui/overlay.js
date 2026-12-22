@@ -1,13 +1,11 @@
 /**
- * Overlay renderer — draws tracks (and later, faces) on top of the video.
+ * Overlay renderer: draws people (and, on the manual test page, faces) on top of the video.
  *
  * Mirror handling:
  *   The page may CSS-mirror the visible video for self-view feel
  *   (transform: scaleX(-1)), but the detector always runs on the raw,
- *   un-mirrored frame. So box coordinates we receive are in raw-video space.
- *   To draw them aligned with the visible mirrored video, we apply the same
- *   horizontal flip on the canvas ctx and let the boxes fall into place.
- *   The label text we draw with a counter-flip so it remains readable.
+ *   un-mirrored frame. So the box coordinates we receive are in raw-video
+ *   space, and _box() flips them to match what the user sees.
  */
 
 const TRACK_COLORS = [
@@ -15,7 +13,10 @@ const TRACK_COLORS = [
   '#34d399', '#fb923c', '#60a5fa', '#f87171',
 ];
 
-const SELF_COLOR = '#9aa0a6';
+// The page's state colors (app.css): bronze for a person, signal red once their face is seen.
+const SELF = { color: '#dce8e2', text: '#0e3237' };
+const PERSON = { color: '#e9a23b', text: '#2a1703' };
+const FACE = { color: '#b72e17', text: '#ffffff' };
 
 export class Overlay {
   /**
@@ -42,99 +43,73 @@ export class Overlay {
   }
 
   /**
+   * What the user sees: who is them, who is not, and whose face is visible.
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
-   * @param {import('../pipeline/face.js').Face[]} [faces]
-   * @param {number | null} [selfId] track shown as the user, whose face is not marked
+   * @param {{ selfId: number | null, faceIds: Set<number> }} who
    */
-  drawTracks(tracks, faces = [], selfId = null) {
-    const ctx = this.ctx;
-    const W = this.canvas.width;
+  drawPeople(tracks, { selfId, faceIds }) {
     this.clear();
-
-    ctx.save();
-    if (this.mirrored) {
-      ctx.translate(W, 0);
-      ctx.scale(-1, 1);
-    }
-
-    ctx.lineWidth = Math.max(2, Math.round(W / 480));
-    ctx.font = `${Math.max(12, Math.round(W / 60))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-    ctx.textBaseline = 'top';
-
     for (const t of tracks) {
-      const isSelf = t.id === selfId;
-      const color = isSelf ? SELF_COLOR : TRACK_COLORS[t.id % TRACK_COLORS.length];
-      ctx.strokeStyle = color;
-      const x = t.x1;
-      const y = t.y1;
-      const w = t.x2 - t.x1;
-      const h = t.y2 - t.y1;
-      ctx.setLineDash([]);
-      ctx.strokeRect(x, y, w, h);
-
-      const label = isSelf ? '你' : `#${t.id}  ${(t.score * 100).toFixed(0)}%`;
-      const metrics = ctx.measureText(label);
-      const padding = 4;
-      const boxH = parseInt(ctx.font, 10) + padding * 2;
-      const boxY = Math.max(0, y - boxH);
-
-      ctx.fillStyle = color;
-      ctx.fillRect(x, boxY, metrics.width + padding * 2, boxH);
-
-      // Counter-flip the label so it reads left-to-right even on mirrored ctx.
-      ctx.save();
-      if (this.mirrored) {
-        ctx.translate(x + metrics.width + padding * 2, boxY);
-        ctx.scale(-1, 1);
-        ctx.fillStyle = '#0f1115';
-        ctx.fillText(label, padding, padding);
-      } else {
-        ctx.fillStyle = '#0f1115';
-        ctx.fillText(label, x + padding, boxY + padding);
-      }
-      ctx.restore();
+      if (t.id === selfId) this._box(t, SELF, '你', { quiet: true });
+      else if (faceIds.has(t.id)) this._box(t, FACE, '看得到臉');
+      else this._box(t, PERSON, selfId === null ? '人' : '其他人');
     }
-
-    this._drawFaces(ctx, faces.filter((f) => f.trackId !== selfId));
-
-    ctx.restore();
   }
 
   /**
-   * Face boxes in raw-video space (same as tracks). Dashed outline to distinguish from person tracks.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {import('../pipeline/face.js').Face[]} faces
+   * What the detectors report, with ids and scores, for tests/face.html.
+   * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
+   * @param {import('../pipeline/face.js').Face[]} [faces]
    */
-  _drawFaces(ctx, faces) {
-    if (!faces.length) return;
-    const dash = Math.max(4, Math.round(ctx.lineWidth * 2));
-    ctx.setLineDash([dash, dash]);
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = Math.max(2, ctx.lineWidth - 0.5);
-    for (const f of faces) {
-      const w = f.x2 - f.x1;
-      const h = f.y2 - f.y1;
-      ctx.strokeRect(f.x1, f.y1, w, h);
-      const label = `face ${(f.score * 100).toFixed(0)}%`;
-      const metrics = ctx.measureText(label);
-      const padding = 4;
-      const boxH = parseInt(ctx.font, 10) + padding * 2;
-      const boxY = Math.max(0, f.y1 - boxH);
-      ctx.fillStyle = 'rgba(52,211,153,0.85)';
-      ctx.fillRect(f.x1, boxY, metrics.width + padding * 2, boxH);
-      ctx.save();
-      if (this.mirrored) {
-        ctx.translate(f.x1 + metrics.width + padding * 2, boxY);
-        ctx.scale(-1, 1);
-        ctx.fillStyle = '#0f1115';
-        ctx.fillText(label, padding, padding);
-      } else {
-        ctx.fillStyle = '#0f1115';
-        ctx.fillText(label, f.x1 + padding, boxY + padding);
-      }
-      ctx.restore();
+  drawTracks(tracks, faces = []) {
+    this.clear();
+    const text = '#0f1115';
+    for (const t of tracks) {
+      const color = TRACK_COLORS[t.id % TRACK_COLORS.length];
+      this._box(t, { color, text }, `#${t.id}  ${(t.score * 100).toFixed(0)}%`);
     }
-    ctx.setLineDash([]);
+    for (const f of faces) {
+      this._box(f, { color: '#34d399', text }, `face ${(f.score * 100).toFixed(0)}%`, { quiet: true });
+    }
+  }
+
+  /**
+   * @param {{ x1: number, y1: number, x2: number, y2: number }} box in raw-video space
+   * @param {{ color: string, text: string }} style
+   * @param {string} label
+   * @param {{ quiet?: boolean }} [opts] quiet boxes are thin and dashed
+   */
+  _box({ x1, y1, x2, y2 }, { color, text }, label, { quiet = false } = {}) {
+    const { ctx } = this;
+    const W = this.canvas.width;
+    const unit = W / (this.canvas.clientWidth || W); // one CSS pixel, so labels stay readable at any size
+    const w = x2 - x1;
+    const h = y2 - y1;
+    const x = this.mirrored ? W - x2 : x1;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = unit * (quiet ? 1.5 : 3);
+    ctx.setLineDash(quiet ? [unit * 5, unit * 5] : []);
+    ctx.beginPath();
+    ctx.roundRect(x, y1, w, h, unit * 8);
+    ctx.stroke();
+
+    const size = Math.round(unit * 14);
+    const pad = size * 0.45;
+    ctx.font = `700 ${size}px system-ui, "PingFang TC", "Microsoft JhengHei UI", sans-serif`;
+    ctx.textBaseline = 'middle';
+    const tagW = ctx.measureText(label).width + pad * 2;
+    const tagH = size + pad * 1.3;
+    // Above the box, or inside when the person fills the frame.
+    const above = y1 - tagH - unit * 4;
+    const tagX = Math.max(0, x) + (above < 0 ? unit * 5 : 0);
+    const tagY = above < 0 ? Math.max(0, y1) + unit * 5 : above;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(tagX, tagY, tagW, tagH, tagH / 2);
+    ctx.fill();
+    ctx.fillStyle = text;
+    ctx.fillText(label, tagX + pad, tagY + tagH / 2);
   }
 }
 

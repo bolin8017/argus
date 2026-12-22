@@ -36,7 +36,7 @@ test('keeps detecting while another tab is in front', async () => {
     const ui = await readUi(page);
     assert.equal(ui.hidden, true);
     assert.ok(ui.results - from >= 4, `only ${ui.results - from} results in 4 s while hidden`);
-    assert.equal(ui.status, 'running');
+    assert.equal(ui.phase, 'watching');
   });
   assert.deepEqual(errors, []);
   await page.close();
@@ -53,13 +53,14 @@ test('says so when the camera is disconnected', async () => {
   });
 
   const ui = await readUi(page);
-  assert.equal(ui.status, 'detection stopped: the camera was disconnected');
-  assert.equal(ui.lamp, 'failed');
+  assert.equal(ui.phase, 'failed');
+  assert.match(ui.detail, /攝影機斷線/);
+  assert.equal(ui.log[0], '偵測中斷');
   assert.equal(ui.canStart, true);
   assert.match(ui.title, /^偵測中斷/);
 
   await startDetecting(page);
-  assert.equal((await readUi(page)).status, 'running');
+  assert.equal((await readUi(page)).phase, 'watching');
   await page.close();
 });
 
@@ -68,11 +69,10 @@ test('says so when frames silently stop arriving', async () => {
   await startDetecting(page);
 
   await page.evaluate(() => document.getElementById('video').srcObject.getVideoTracks()[0].stop());
-  await waitForUi(page, () => document.getElementById('status').dataset.tone === 'error', 20_000);
+  await waitForUi(page, () => document.documentElement.dataset.phase === 'failed', 20_000);
 
   const ui = await readUi(page);
-  assert.equal(ui.status, 'detection stopped: no camera frames for 10 s');
-  assert.equal(ui.lamp, 'failed');
+  assert.match(ui.detail, /超過 10 秒沒有送出畫面/);
   await page.close();
 });
 

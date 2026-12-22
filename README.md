@@ -20,7 +20,7 @@ Argus watches the webcam feed and reports three factual states:
 
 The camera usually faces the user, so by default the person nearest the camera is taken to be the user and left out. The labels then speak of other people: `沒有其他人`, `有其他人`, `偵測到別人的臉`. No identity is recognized or stored, so someone who walks up while the user is away counts as the user. Turn the option off when the camera points somewhere else, such as at a door.
 
-Alerts can use an in-page sound, a system notification, and a visual lamp. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
+Alerts can use an in-page sound, a system notification, and color: the whole page, the tab title, and the tab icon change with the state, so a glance is enough. An alert can be tried without a visitor. A log shows when someone came and how long they stayed, in memory only and without pictures. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
 
 ## Why It Stands Out
 
@@ -45,7 +45,7 @@ webcam frame
   -> track smoothing: ByteTrack-lite
   -> face detector: Human / BlazeFace inside person ROIs
   -> graded alert coordinator
-  -> sound / notification / visual lamp
+  -> sound / notification / page color
 ```
 
 The preview is mirrored for the user, but the models read the original frame. The overlay compensates for the mirror transform so boxes line up with what you see.
