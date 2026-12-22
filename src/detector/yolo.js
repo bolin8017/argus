@@ -17,6 +17,9 @@
 
 import { loadOrtSession } from './ort-loader.js';
 
+/** Boxes below this score never leave the detector (Ultralytics' default). */
+export const DETECTOR_MIN_SCORE = 0.25;
+
 const INPUT_SIZE = 640;
 const PAD_GRAY = 114;
 const COCO_PERSON_CLASS = 0;
@@ -50,7 +53,7 @@ export class YoloDetector {
    */
   constructor(modelUrl, opts = {}) {
     this.modelUrl = modelUrl;
-    this.conf = opts.confThreshold ?? 0.25;
+    this.conf = opts.confThreshold ?? DETECTOR_MIN_SCORE;
     this.iou = opts.iouThreshold ?? 0.45;
     this.maxDet = opts.maxDetections ?? 100;
     this.classFilter = opts.classFilter ?? [COCO_PERSON_CLASS];

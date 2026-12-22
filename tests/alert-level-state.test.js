@@ -66,10 +66,11 @@ test('does not repeat when repeat interval is zero', () => {
 });
 
 test('suppresses initial person alert while face evidence may still qualify', () => {
-  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_PERSON, true), true);
-  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_PERSON, false), false);
-  assert.equal(shouldSuppressPersonAlert(ALERT_PERSON, ALERT_PERSON, true), false);
-  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_FACE, true), false);
+  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_PERSON, true, 0, 2000), true);
+  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_PERSON, true, 2000, 2000), false);
+  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_PERSON, false, 0, 2000), false);
+  assert.equal(shouldSuppressPersonAlert(ALERT_PERSON, ALERT_PERSON, true, 0, 2000), false);
+  assert.equal(shouldSuppressPersonAlert(ALERT_NONE, ALERT_FACE, true, 0, 2000), false);
 });
 
 test('reset returns to none', () => {

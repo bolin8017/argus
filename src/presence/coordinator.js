@@ -48,14 +48,14 @@ export class PresenceCoordinator {
     const chNotif = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-notification'));
     const chVisual = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-visual'));
     const mode = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-mode'));
-    const frames = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-frames'));
+    const enter = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-enter'));
     const minPersons = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-min-persons'));
     const interval = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-interval'));
     const confirmedOnly = /** @type {HTMLInputElement | null} */ (
       document.getElementById('alert-confirmed-only')
     );
     const minScore = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-min-score'));
-    const leaveFrames = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-leave-frames'));
+    const leave = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-leave'));
     const faceWindow = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-face-window'));
     const faceHits = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-face-hits'));
     const volume = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-volume'));
@@ -72,12 +72,12 @@ export class PresenceCoordinator {
       if (chNotif) chNotif.checked = s.channels.notification;
       if (chVisual) chVisual.checked = s.channels.visual;
       if (mode) mode.value = s.alertMode;
-      if (frames) frames.value = String(s.consecutiveFrames);
+      if (enter) enter.value = String(s.enterMs);
       if (minPersons) minPersons.value = String(s.minPersonCount);
       if (interval) interval.value = String(s.repeatIntervalSec);
       if (confirmedOnly) confirmedOnly.checked = s.useConfirmedOnly;
       if (minScore) minScore.value = String(s.minScore);
-      if (leaveFrames) leaveFrames.value = s.leaveFrames == null ? '' : String(s.leaveFrames);
+      if (leave) leave.value = String(s.leaveMs);
       if (faceWindow) faceWindow.value = String(s.faceWindowMs);
       if (faceHits) faceHits.value = String(s.faceHits);
       if (volume) volume.value = String(s.soundVolume);
@@ -113,32 +113,30 @@ export class PresenceCoordinator {
         persist({ alertMode: 'custom' });
       }
     });
-    frames?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', consecutiveFrames: Number(frames.value) });
+    // Number fields pass raw text: normalizeSettings() turns an empty field into the default.
+    enter?.addEventListener('change', () => {
+      persist({ alertMode: 'custom', enterMs: enter.value });
     });
-    const persistMinPersons = () => {
-      persist({ alertMode: 'custom', minPersonCount: Number(minPersons.value) });
-    };
-    minPersons?.addEventListener('change', persistMinPersons);
-    minPersons?.addEventListener('input', persistMinPersons);
+    minPersons?.addEventListener('change', () => {
+      persist({ alertMode: 'custom', minPersonCount: minPersons.value });
+    });
     interval?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', repeatIntervalSec: Number(interval.value) });
+      persist({ alertMode: 'custom', repeatIntervalSec: interval.value });
     });
     confirmedOnly?.addEventListener('change', () => {
       persist({ alertMode: 'custom', useConfirmedOnly: confirmedOnly.checked });
     });
     minScore?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', minScore: Number(minScore.value) });
+      persist({ alertMode: 'custom', minScore: minScore.value });
     });
-    leaveFrames?.addEventListener('change', () => {
-      const v = leaveFrames.value.trim();
-      persist({ alertMode: 'custom', leaveFrames: v === '' ? null : Number(v) });
+    leave?.addEventListener('change', () => {
+      persist({ alertMode: 'custom', leaveMs: leave.value });
     });
     faceWindow?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', faceWindowMs: Number(faceWindow.value) });
+      persist({ alertMode: 'custom', faceWindowMs: faceWindow.value });
     });
     faceHits?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', faceHits: Number(faceHits.value) });
+      persist({ alertMode: 'custom', faceHits: faceHits.value });
     });
     volume?.addEventListener('input', () => {
       persist({ soundVolume: Number(volume.value) });
@@ -204,21 +202,17 @@ export class PresenceCoordinator {
       nowMs,
       personThresholdMet,
     );
-    const actualLevel = faceResult.present
-      ? ALERT_FACE
-      : personResult.present
-        ? ALERT_PERSON
-        : ALERT_NONE;
-    const hasRecentFaceSample = this.faceState.hasRecentSamples(
-      qualifyingTrackIds,
-      this.settings,
-      nowMs,
-      personThresholdMet,
-    );
+    const actualLevel = !personResult.present
+      ? ALERT_NONE
+      : faceResult.present
+        ? ALERT_FACE
+        : ALERT_PERSON;
     const firingLevel = shouldSuppressPersonAlert(
       this.alertState.level,
       actualLevel,
-      hasRecentFaceSample,
+      faceResult.pending,
+      nowMs - personResult.presentSinceMs,
+      this.settings.faceWindowMs,
     )
       ? ALERT_NONE
       : actualLevel;
