@@ -56,7 +56,6 @@ const state = {
   rafHandle: 0,
   /** @type {import('../tracker/bytetrack-lite.js').Track[]} */ lastTracks: [],
   /** @type {import('./pipeline/face.js').Face[]} */ lastFaces: [],
-  frameIdx: 0,
 };
 
 const ema = {
@@ -140,7 +139,6 @@ function stop() {
   state.overlay?.clear();
   state.lastTracks = [];
   state.lastFaces = [];
-  state.frameIdx = 0;
   state.person?.reset();
   presence.stop();
   els.stopBtn.disabled = true;
@@ -181,14 +179,9 @@ async function onFrame(now /* , metadata */) {
       state.lastTracks = tracks;
       ema.detectMs.push(detectMs);
 
-      const fps = ema.fps.value;
-      const { faces, faceMs } = await state.face.detect(els.video, tracks, {
-        frameIdx: state.frameIdx,
-        fps,
-      });
+      const { faces, faceMs } = await state.face.detect(els.video, tracks);
       state.lastFaces = faces;
       ema.faceMs.push(faceMs);
-      state.frameIdx += 1;
     } catch (err) {
       console.error('[app] detect failed:', err);
       state.lastFaces = [];

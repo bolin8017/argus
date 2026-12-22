@@ -19,6 +19,9 @@
  * @property {boolean} fresh true when produced by a detector run in this frame
  */
 
+/** Time between face detector runs on the same track. */
+const FACE_PERIOD_MS = 500;
+
 export class FacePipeline {
   /**
    * @param {object} [opts]
@@ -97,14 +100,11 @@ export class FacePipeline {
   /**
    * @param {CanvasImageSource} source
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
-   * @param {{ frameIdx?: number, fps?: number | null }} [ctx]
+   * @param {{ nowMs?: number }} [ctx]
    * @returns {Promise<{ faces: Face[], faceMs: number }>}
    */
   async detect(source, tracks, ctx = {}) {
-    const frameIdx = ctx.frameIdx ?? 0;
-    const fpsVal = ctx.fps;
-    const fps = typeof fpsVal === 'number' && fpsVal > 1 ? fpsVal : 30;
-    const periodFrames = Math.max(5, Math.round(fps / 2));
+    const nowMs = ctx.nowMs ?? performance.now();
 
     const vw =
       /** @type {any} */ (source).videoWidth ??
@@ -124,8 +124,7 @@ export class FacePipeline {
     const t0 = performance.now();
 
     for (const track of tracks) {
-      const lastIdx = track.lastFaceFrameIdx ?? -10_000_000;
-      const due = frameIdx - lastIdx >= periodFrames;
+      const due = nowMs - (track.lastFaceMs ?? -Infinity) >= FACE_PERIOD_MS;
       if (!due) {
         if (track.lastFaces?.length) {
           out.push(...track.lastFaces.map((face) => ({ ...face, fresh: false })));
@@ -160,7 +159,7 @@ export class FacePipeline {
           });
         }
       }
-      track.lastFaceFrameIdx = frameIdx;
+      track.lastFaceMs = nowMs;
       track.lastFaces = batch;
       out.push(...batch);
     }
