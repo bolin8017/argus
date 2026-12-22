@@ -22,7 +22,6 @@ test('fires when entering an alert state from none', () => {
 
   assert.equal(result.fire, true);
   assert.equal(result.level, ALERT_PERSON);
-  assert.equal(result.label, '有人');
 });
 
 test('fires when upgrading to face but not when downgrading', () => {
@@ -33,7 +32,6 @@ test('fires when upgrading to face but not when downgrading', () => {
   const downgrade = state.tick(ALERT_PERSON, { repeatIntervalSec: 10 }, 1800);
 
   assert.equal(upgrade.fire, true);
-  assert.equal(upgrade.label, '偵測到臉');
   assert.equal(downgrade.fire, false);
 });
 

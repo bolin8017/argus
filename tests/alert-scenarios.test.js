@@ -12,25 +12,28 @@ const { ByteTrackLite } = await import('../src/tracker/bytetrack-lite.js');
 const PERSON = { x1: 100, y1: 0, x2: 300, y2: 600, score: 0.8, classId: 0 };
 
 /** Play a scene through the real tracker, face throttle and coordinator; return what sounded. */
-async function play({ settings = { alertMode: 'standard' }, fps, seconds, personAt, faceAt }) {
+async function play({ settings = {}, fps, seconds, peopleAt, personAt, faceAt }) {
+  const scene = peopleAt ?? ((i) => (personAt(i) ? [{ ...PERSON, face: faceAt }] : []));
   let now = 0;
   const clock = mock.method(performance, 'now', () => now);
   const alerts = [];
   const coordinator = new PresenceCoordinator();
-  coordinator.settings = normalizeSettings(settings);
+  coordinator.settings = normalizeSettings({ alertMode: 'standard', ignoreSelf: false, ...settings });
   coordinator.sound = { play: (_volume, level) => alerts.push(level) };
   coordinator._running = true;
 
   const tracker = new ByteTrackLite();
   const faces = new FacePipeline();
-  faces._cropToCanvas = async () => ({});
+  let people = [];
+  faces._cropToCanvas = async (_source, left) => people.find((p) => p.x1 === left);
   faces.human = {
-    detect: async () => ({ face: faceAt(now) ? [{ box: [10, 10, 50, 50], score: 0.9 }] : [] }),
+    detect: async (person) => ({ face: person.face() ? [{ box: [10, 10, 50, 50], score: 0.9 }] : [] }),
   };
 
   for (let i = 0; i < fps * seconds; i++) {
     now = 1000 + (i * 1000) / fps;
-    const tracks = tracker.update(personAt(i) ? [PERSON] : []);
+    people = scene(i);
+    const tracks = tracker.update(people);
     const found = await faces.detect({ width: 1280, height: 720 }, tracks, { nowMs: now });
     coordinator.tick(tracks, found.faces);
   }
@@ -108,11 +111,43 @@ test('reports a detection failure once through the enabled channels', () => {
   const shown = [];
   coordinator.settings = normalizeSettings({ alertMode: 'standard' });
   coordinator.sound = { play: (_volume, level) => played.push(level) };
-  coordinator.visual = { setState: (level) => shown.push(level), clear() {} };
+  coordinator.visual = { setState: (level) => shown.push(level) };
 
   coordinator.stop();
   coordinator.reportFailure();
 
   assert.deepEqual(played, ['failed']);
-  assert.deepEqual(shown, ['failed']);
+  assert.deepEqual(shown, ['none', 'failed']);
+});
+
+const yes = () => true;
+const no = () => false;
+/** Sitting at the laptop: the largest box, looking at the screen. */
+const USER = { x1: 300, y1: 100, x2: 900, y2: 720, score: 0.9, classId: 0, face: yes };
+const visitor = (face) => ({ x1: 950, y1: 150, x2: 1150, y2: 650, score: 0.8, classId: 0, face });
+
+test('the user alone never sounds an alert', async () => {
+  const settings = { ignoreSelf: true };
+  const alerts = await play({ settings, fps: 15, seconds: 60, peopleAt: () => [USER] });
+  assert.deepEqual(alerts, []);
+});
+
+test('a visitor facing away is a person alert, whatever the user\'s own face does', async () => {
+  const settings = { ignoreSelf: true };
+  const alerts = await play({ settings, fps: 15, seconds: 9, peopleAt: () => [USER, visitor(no)] });
+  assert.deepEqual(alerts, ['person']);
+});
+
+test('a visitor facing the camera is a face alert', async () => {
+  const settings = { ignoreSelf: true };
+  const alerts = await play({ settings, fps: 15, seconds: 9, peopleAt: () => [USER, visitor(yes)] });
+  assert.deepEqual(alerts, ['face']);
+});
+
+test('the minimum number of people does not count the user', async () => {
+  const settings = { ignoreSelf: true, alertMode: 'custom', minPersonCount: 2 };
+  const one = await play({ settings, fps: 15, seconds: 9, peopleAt: () => [USER, visitor(no)] });
+  const second = { ...visitor(no), x1: 0, x2: 200 };
+  const two = await play({ settings, fps: 15, seconds: 9, peopleAt: () => [USER, visitor(no), second] });
+  assert.deepEqual([one, two], [[], ['person']]);
 });

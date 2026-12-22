@@ -6,6 +6,7 @@ import {
   ALERT_MODE_STANDARD,
   ALERT_PRESETS,
   DEFAULTS,
+  loadSettings,
   normalizeSettings,
 } from '../src/presence/settings.js';
 
@@ -71,4 +72,24 @@ test('settings saved before the time-based fields keep their mode and other valu
   const custom = normalizeSettings({ alertMode: 'custom', minPersonCount: 2, consecutiveFrames: 9, leaveFrames: null });
   assert.equal(custom.minPersonCount, 2);
   assert.equal(custom.leaveMs, DEFAULTS.leaveMs);
+});
+
+function loadSaved(saved) {
+  globalThis.localStorage = { getItem: () => JSON.stringify(saved) };
+  try {
+    return loadSettings();
+  } finally {
+    delete globalThis.localStorage;
+  }
+}
+
+test('leaving the user out is on by default, and keeps what older settings trigger on', () => {
+  assert.equal(DEFAULTS.ignoreSelf, true);
+
+  // "2 people" used to mean the user plus one visitor; now the user is not counted.
+  const workaround = loadSaved({ alertMode: 'custom', minPersonCount: 2 });
+  assert.deepEqual([workaround.ignoreSelf, workaround.minPersonCount], [true, 1]);
+
+  const alreadyMigrated = loadSaved({ alertMode: 'custom', minPersonCount: 2, ignoreSelf: true });
+  assert.equal(alreadyMigrated.minPersonCount, 2);
 });

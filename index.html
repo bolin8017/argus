@@ -187,10 +187,6 @@
         box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
       }
       .presence-lamp[data-state="failed"] .dot { background: #facc15; box-shadow: 0 0 8px rgba(250, 204, 21, 0.7); }
-      .presence-lamp[data-state="none"] .label::after { content: '無人'; }
-      .presence-lamp[data-state="failed"] .label::after { content: '偵測中斷'; }
-      .presence-lamp[data-state="person"] .label::after { content: '有人'; }
-      .presence-lamp[data-state="face"] .label::after { content: '偵測到臉'; }
 
       .alert-settings {
         max-width: 1280px;
@@ -312,6 +308,10 @@
         <label><input type="checkbox" id="alert-ch-sound" checked> 頁內提示音</label>
         <label><input type="checkbox" id="alert-ch-notification"> 系統通知</label>
         <label><input type="checkbox" id="alert-ch-visual" checked> 頁內燈號</label>
+      </div>
+      <div class="alert-row">
+        <label><input type="checkbox" id="alert-ignore-self" checked> 鏡頭會拍到我（不算我）</label>
+        <span class="alert-muted">最靠近鏡頭的人會當成你。你離開座位時，單獨走近的人不會觸發提醒。</span>
       </div>
       <div class="alert-row">
         <label>

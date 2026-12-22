@@ -3,7 +3,7 @@
  */
 
 import { loadSettings, saveSettings, DEFAULTS, ALERT_PRESETS } from './settings.js';
-import { PresenceState, meetsPersonThreshold, trackCountsAsPerson } from './state.js';
+import { PresenceState, meetsPersonThreshold, nearestPerson, trackCountsAsPerson } from './state.js';
 import { FacePresenceState } from './face-state.js';
 import {
   ALERT_FACE,
@@ -11,6 +11,7 @@ import {
   ALERT_NONE,
   ALERT_PERSON,
   AlertLevelState,
+  OTHERS_LABELS,
   shouldSuppressPersonAlert,
 } from './alert-level.js';
 import { SoundChannel } from './channels/sound.js';
@@ -34,6 +35,7 @@ export class PresenceCoordinator {
     this.visual = new VisualChannel({
       stage: document.querySelector('.stage'),
       lamp: document.getElementById('presence-lamp'),
+      text: document.querySelector('#presence-lamp .label'),
     });
     this._running = false;
     this._uiBound = false;
@@ -49,6 +51,7 @@ export class PresenceCoordinator {
     const chSound = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-sound'));
     const chNotif = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-notification'));
     const chVisual = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-visual'));
+    const ignoreSelf = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ignore-self'));
     const mode = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-mode'));
     const enter = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-enter'));
     const minPersons = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-min-persons'));
@@ -73,6 +76,7 @@ export class PresenceCoordinator {
       if (chSound) chSound.checked = s.channels.sound;
       if (chNotif) chNotif.checked = s.channels.notification;
       if (chVisual) chVisual.checked = s.channels.visual;
+      if (ignoreSelf) ignoreSelf.checked = s.ignoreSelf;
       if (mode) mode.value = s.alertMode;
       if (enter) enter.value = String(s.enterMs);
       if (minPersons) minPersons.value = String(s.minPersonCount);
@@ -105,6 +109,10 @@ export class PresenceCoordinator {
     });
     chVisual?.addEventListener('change', () => {
       persist({ channels: { ...this.settings.channels, visual: chVisual.checked } });
+    });
+    ignoreSelf?.addEventListener('change', () => {
+      persist({ ignoreSelf: ignoreSelf.checked });
+      if (!this._running) this._clearVisual();
     });
     mode?.addEventListener('change', () => {
       const selected = mode.value;
@@ -158,6 +166,7 @@ export class PresenceCoordinator {
     });
 
     applyToForm();
+    this._clearVisual();
   }
 
   _refreshStatus(notifHint = null) {
@@ -177,7 +186,7 @@ export class PresenceCoordinator {
   /** Call directly from the Start click, so audio and notifications can be unlocked. */
   async onSessionStart() {
     this._running = true;
-    this.visual.clear();
+    this._clearVisual();
     await this.sound.unlock();
     if (this.settings.channels.notification && getNotificationPermission() === 'default') {
       await requestNotificationPermission();
@@ -188,16 +197,18 @@ export class PresenceCoordinator {
   /**
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
    * @param {import('../pipeline/face.js').Face[]} faces
+   * @returns {{ selfId: number | null }} the track left out as the user
    */
   tick(tracks, faces = []) {
-    if (!this._running) return;
+    if (!this._running) return { selfId: null };
 
     const nowMs = performance.now();
-    const personThresholdMet = meetsPersonThreshold(tracks, this.settings);
-    const personResult = this.state.tick(tracks, this.settings, nowMs);
-    const qualifyingTrackIds = new Set(
-      tracks.filter((track) => trackCountsAsPerson(track, this.settings)).map((track) => track.id),
-    );
+    const people = tracks.filter((track) => trackCountsAsPerson(track, this.settings));
+    const self = this.settings.ignoreSelf ? nearestPerson(people) : null;
+    const counted = people.filter((track) => track !== self);
+    const personThresholdMet = meetsPersonThreshold(counted, this.settings);
+    const personResult = this.state.tick(counted, this.settings, nowMs);
+    const qualifyingTrackIds = new Set(counted.map((track) => track.id));
     const faceResult = this.faceState.tick(
       faces,
       qualifyingTrackIds,
@@ -222,12 +233,21 @@ export class PresenceCoordinator {
     const alertResult = this.alertState.tick(firingLevel, this.settings, nowMs);
 
     if (this.settings.channels.visual) {
-      this.visual.setState(actualLevel, ALERT_LABELS[actualLevel]);
+      this.visual.setState(actualLevel, this._label(actualLevel));
     } else {
-      this.visual.clear();
+      this._clearVisual();
     }
 
-    if (alertResult.fire) this._fireChannels(alertResult.level, alertResult.label);
+    if (alertResult.fire) this._fireChannels(alertResult.level, this._label(alertResult.level));
+    return { selfId: self?.id ?? null };
+  }
+
+  _label(level) {
+    return (this.settings.ignoreSelf ? OTHERS_LABELS : ALERT_LABELS)[level];
+  }
+
+  _clearVisual() {
+    this.visual.setState(ALERT_NONE, this._label(ALERT_NONE));
   }
 
   _fireChannels(level, label) {
@@ -241,7 +261,7 @@ export class PresenceCoordinator {
     this.state.reset();
     this.faceState.reset();
     this.alertState.reset();
-    this.visual.clear();
+    this._clearVisual();
   }
 
   /** Detection ended on its own: tell the user once through every enabled channel. */
