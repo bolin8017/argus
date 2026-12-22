@@ -33,7 +33,7 @@ Argus 會讀取 webcam 畫面，並回報三個清楚、不誇大的狀態：
 
 **https://argus-bnl.pages.dev/**
 
-建議使用 Chromium 系瀏覽器取得最佳體驗。Safari 和 Firefox 會在支援時走 WASM fallback。請保持分頁開啟；背景音訊、相機和通知行為會因瀏覽器與作業系統而異。
+建議使用 Chromium 系瀏覽器取得最佳體驗。分頁要保持開啟：Chrome 和 Edge 切到其他分頁或最小化後仍會繼續偵測，其他瀏覽器會暫停，並在分頁標題顯示「已暫停」。沒有 WebGPU 時，Safari 和 Firefox 會改用 WASM。
 
 ## 架構概覽
 

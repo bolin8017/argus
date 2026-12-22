@@ -6,6 +6,7 @@ Argus is a browser-only, two-stage vision app. The production build is a static 
 
 ```text
 webcam frame
+  -> detection worker (src/worker/)
   -> PersonPipeline
        YOLO11n ONNX
        ONNX Runtime Web
@@ -17,6 +18,7 @@ webcam frame
        Human / BlazeFace
        runs inside person ROIs
        throttles detection per track
+  -> back on the page
   -> PresenceCoordinator
        person state
        face freshness window
@@ -26,6 +28,23 @@ webcam frame
        Web Notification
        visual lamp
 ```
+
+Detection runs in a worker because browsers stop a hidden page's video callbacks and animation frames, but not its workers. Results are capped at about 15 per second to keep an all-day session light.
+
+| Browser | How frames reach the worker | Tab hidden or minimized |
+|---------|-----------------------------|-------------------------|
+| Chrome, Edge | `MediaStreamTrackProcessor` stream | keeps detecting |
+| Others | one `ImageBitmap` per video frame | pauses; the tab title says so |
+
+### When detection ends on its own
+
+The status line never stays at `running` when nothing is being detected. The page stops the session, shows the reason, sets the lamp and tab title to `偵測中斷`, and uses every enabled alert channel once when:
+
+- the camera is disconnected,
+- no result arrives for 10 seconds, whether from missing frames or failing inference,
+- the worker crashes, or the alert code throws.
+
+After a stall or a crash, the next start loads a fresh worker. WebGPU falls back to WASM the same way: each attempt gets its own worker, because a failed WebGPU start leaves ONNX Runtime unusable in the worker it ran in.
 
 The visible video is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
 
@@ -74,7 +93,8 @@ argus/
   public/_headers         # Cloudflare Pages COOP/COEP/CORP headers
   wrangler.toml           # Pages output directory and project name
   src/
-    app.js                # rVFC/rAF loop, pipelines, HUD, presence tick
+    app.js                # Camera, session state, HUD, presence tick
+    worker/               # Detection worker and its page-side engine
     detector/             # ORT loader and YOLO post-processing
     tracker/              # ByteTrack-lite implementation
     pipeline/             # Person and face pipelines
@@ -131,7 +151,7 @@ When `CF_PAGES_ENABLE` is true on a `main` push, the workflow uploads `dist/` an
 - WebGPU-capable Chromium browsers should use the WebGPU path for person detection.
 - Safari and Firefox fall back to WASM where supported.
 - Threaded WASM requires cross-origin isolation, so `server.mjs` and `public/_headers` both set COOP/COEP/CORP headers.
-- Camera, audio, and notification behavior can change when a tab is backgrounded, especially on mobile Safari.
+- Only Chrome is tested. Mobile Safari may suspend the camera of a hidden tab altogether.
 
 ## Third-Party Licenses
 

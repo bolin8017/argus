@@ -24,7 +24,7 @@ export class SoundChannel {
 
   /**
    * @param {number} volume 0–1
-   * @param {'person' | 'face' | 'none'} level
+   * @param {'person' | 'face' | 'failed'} level
    */
   play(volume = 0.7, level = 'person') {
     if (!this.ctx || !this.unlocked) return;
@@ -33,6 +33,11 @@ export class SoundChannel {
     if (level === 'face') {
       this._playTone(volume, 1046, 0);
       this._playTone(volume, 1318, 0.13);
+      return;
+    }
+    if (level === 'failed') {
+      this._playTone(volume, 440, 0);
+      this._playTone(volume, 330, 0.18);
       return;
     }
     this._playTone(volume, 740, 0);

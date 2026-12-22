@@ -1,23 +1,19 @@
 /**
  * Argus entry point.
  *
- * Responsibilities:
- *   - Wire up the start button → getUserMedia → PersonPipeline → Overlay.
- *   - Drive the main loop with requestVideoFrameCallback (rVFC) when available,
- *     falling back to requestAnimationFrame on Firefox < 132. rVFC is the
- *     "right" hook for ML-on-video because it fires exactly once per presented
- *     video frame, never duplicating work nor starving on tab throttling.
- *   - Skip frames when the previous inference is still in flight, so we never
- *     build a backpressure queue when the GPU is saturated.
- *   - Update HUD (FPS, detectMs, active tracks, backend) from a 100 ms ticker.
+ * Wires the start button to the camera, the detection worker, the alert
+ * coordinator and the overlay. Detection itself runs in src/worker/, so it goes
+ * on while this page is hidden.
+ *
+ * The status line must never claim more than is true: when detection ends for
+ * any reason other than the stop button, fail() says why.
  *
  * Mirror policy: the visible <video> is CSS-mirrored (transform: scaleX(-1)),
  * the model sees the original frame, and Overlay re-mirrors its draws so that
  * the boxes follow the human in the mirror. See ui/overlay.js for the math.
  */
 
-import { PersonPipeline } from './pipeline/person.js';
-import { FacePipeline } from './pipeline/face.js';
+import { DetectionEngine } from './worker/detection-engine.js';
 import { Overlay, EMA } from './ui/overlay.js';
 import { getPresenceCoordinator } from './presence/coordinator.js';
 import {
@@ -25,6 +21,8 @@ import {
   isVideoPreviewVisible,
   setSettingsGetter,
 } from './ui/display-settings.js';
+
+const TITLE = document.title;
 
 const presence = getPresenceCoordinator();
 const getUiSettings = bindVideoPreviewToggle();
@@ -47,23 +45,19 @@ const els = {
 
 const state = {
   /** @type {MediaStream | null} */ stream: null,
-  /** @type {PersonPipeline | null} */ person: null,
-  /** @type {FacePipeline | null} */ face: null,
   /** @type {Overlay | null} */ overlay: null,
   running: false,
-  inflight: false,
-  /** rVFC callback handle (browser-specific). */ rvfcHandle: 0,
-  rafHandle: 0,
-  /** @type {import('../tracker/bytetrack-lite.js').Track[]} */ lastTracks: [],
-  /** @type {import('./pipeline/face.js').Face[]} */ lastFaces: [],
+  /** @type {import('./tracker/bytetrack-lite.js').Track[]} */ lastTracks: [],
 };
+
+const engine = new DetectionEngine({ onResult, onFailure: fail });
 
 const ema = {
   fps: new EMA(0.1),
   detectMs: new EMA(0.1),
   faceMs: new EMA(0.1),
 };
-let lastFrameTime = 0;
+let lastResultMs = 0;
 
 function setStatus(text, tone = 'info') {
   if (!els.status) return;
@@ -73,18 +67,9 @@ function setStatus(text, tone = 'info') {
 
 async function start() {
   els.startBtn.disabled = true;
-  setStatus('initializing model…');
-
-  try {
-    state.person = await new PersonPipeline().init();
-    state.face = await new FacePipeline().init();
-    if (els.hud.backend) els.hud.backend.textContent = state.person.backend;
-  } catch (err) {
-    console.error(err);
-    setStatus(`model init failed: ${err.message ?? err}`, 'error');
-    els.startBtn.disabled = false;
-    return;
-  }
+  document.title = TITLE;
+  // First, while the click still counts as a user gesture for audio and notifications.
+  void presence.onSessionStart();
 
   setStatus('requesting webcam…');
   try {
@@ -100,104 +85,84 @@ async function start() {
     });
   } catch (err) {
     console.error(err);
-    setStatus(`webcam denied: ${err.message ?? err}`, 'error');
-    els.startBtn.disabled = false;
+    endSession(`webcam unavailable: ${err.message ?? err}`, 'error');
     return;
   }
 
-  els.video.srcObject = state.stream;
-  await els.video.play();
-  await onVideoReady();
+  const [track] = state.stream.getVideoTracks();
+  try {
+    els.video.srcObject = state.stream;
+    await els.video.play();
+    setStatus('loading models…');
+    await engine.load();
+  } catch (err) {
+    console.error(err);
+    endSession(`start failed: ${err.message ?? err}`, 'error');
+    return;
+  }
+  if (track.readyState === 'ended') {
+    fail('the camera was disconnected');
+    return;
+  }
+  track.addEventListener('ended', () => {
+    if (state.running && state.stream?.getVideoTracks()[0] === track) fail('the camera was disconnected');
+  });
 
+  if (els.hud.backend) els.hud.backend.textContent = engine.backend;
   state.overlay = new Overlay(els.canvas, { mirrored: true });
   state.overlay.resizeTo(els.video.videoWidth, els.video.videoHeight);
 
   state.running = true;
   els.stopBtn.disabled = false;
-  setStatus('running', 'good');
-
-  await presence.onSessionStart();
-
-  schedule();
+  setStatus(engine.keepsRunningHidden ? 'running' : 'running (pauses while this tab is hidden)', 'good');
+  engine.start(els.video, track);
+  showPauseInTitle();
   startHudTicker();
 }
 
-function stop() {
+/** Release everything a session holds and show why it is over. */
+function endSession(status, tone) {
   state.running = false;
-  if (state.rvfcHandle && 'cancelVideoFrameCallback' in els.video) {
-    /** @type {any} */ (els.video).cancelVideoFrameCallback(state.rvfcHandle);
-  }
-  if (state.rafHandle) cancelAnimationFrame(state.rafHandle);
-  state.rvfcHandle = 0;
-  state.rafHandle = 0;
-
-  if (state.stream) {
-    for (const t of state.stream.getTracks()) t.stop();
-    state.stream = null;
-  }
+  engine.stop();
+  for (const t of state.stream?.getTracks() ?? []) t.stop();
+  state.stream = null;
   els.video.srcObject = null;
-  state.overlay?.clear();
+  clearInterval(hudInterval);
+  lastResultMs = 0;
   state.lastTracks = [];
-  state.lastFaces = [];
-  state.person?.reset();
+  if (els.hud.tracks) els.hud.tracks.textContent = '0';
+  state.overlay?.clear();
   presence.stop();
   els.stopBtn.disabled = true;
   els.startBtn.disabled = false;
-  setStatus('stopped');
+  setStatus(status, tone);
 }
 
-function onVideoReady() {
-  return new Promise((resolve) => {
-    if (els.video.readyState >= 2 && els.video.videoWidth > 0) {
-      resolve();
-      return;
-    }
-    els.video.addEventListener('loadedmetadata', () => resolve(), { once: true });
-  });
+/** Detection ended on its own. Say so everywhere the user might be looking. */
+function fail(reason) {
+  console.error('[app] detection ended:', reason);
+  endSession(`detection stopped: ${reason}`, 'error');
+  document.title = `偵測中斷 - ${TITLE}`;
+  presence.reportFailure();
 }
 
-function schedule() {
-  if (!state.running) return;
-  if ('requestVideoFrameCallback' in els.video) {
-    state.rvfcHandle = /** @type {any} */ (els.video).requestVideoFrameCallback(onFrame);
-  } else {
-    state.rafHandle = requestAnimationFrame(() => onFrame(performance.now()));
-  }
-}
+function onResult({ tracks, faces, detectMs, faceMs }) {
+  const now = performance.now();
+  if (lastResultMs) ema.fps.push(1000 / (now - lastResultMs));
+  lastResultMs = now;
+  ema.detectMs.push(detectMs);
+  ema.faceMs.push(faceMs);
+  state.lastTracks = tracks;
 
-async function onFrame(now /* , metadata */) {
-  if (!state.running) return;
-
-  const dt = lastFrameTime ? (now - lastFrameTime) : 0;
-  lastFrameTime = now;
-  if (dt > 0) ema.fps.push(1000 / dt);
-
-  if (!state.inflight && state.person && state.face) {
-    state.inflight = true;
-    try {
-      const { tracks, detectMs } = await state.person.detect(els.video);
-      state.lastTracks = tracks;
-      ema.detectMs.push(detectMs);
-
-      const { faces, faceMs } = await state.face.detect(els.video, tracks);
-      state.lastFaces = faces;
-      ema.faceMs.push(faceMs);
-    } catch (err) {
-      console.error('[app] detect failed:', err);
-      state.lastFaces = [];
-    } finally {
-      state.inflight = false;
-    }
+  try {
+    presence.tick(tracks, faces);
+  } catch (err) {
+    fail(`alerting failed: ${err.message ?? err}`);
+    return;
   }
 
-  if (state.running) presence.tick(state.lastTracks, state.lastFaces);
-
-  if (isVideoPreviewVisible()) {
-    state.overlay?.drawTracks(state.lastTracks, state.lastFaces);
-  } else {
-    state.overlay?.clear();
-  }
-  schedule();
+  if (isVideoPreviewVisible()) state.overlay?.drawTracks(tracks, faces);
+  else state.overlay?.clear();
 }
 
 let hudInterval = 0;
@@ -223,7 +188,14 @@ function startHudTicker() {
 els.startBtn?.addEventListener('click', () => {
   start().catch((err) => console.error('[app] start crashed:', err));
 });
-els.stopBtn?.addEventListener('click', () => stop());
+els.stopBtn?.addEventListener('click', () => endSession('stopped'));
+
+// Without background frames, the tab title is the only place a hidden page can say it has paused.
+function showPauseInTitle() {
+  if (!state.running || engine.keepsRunningHidden) return;
+  document.title = document.hidden ? `已暫停 - ${TITLE}` : TITLE;
+}
+document.addEventListener('visibilitychange', showPauseInTitle);
 
 // Surface unhandled rejections in the UI so testers don't have to open devtools.
 window.addEventListener('unhandledrejection', (e) => {

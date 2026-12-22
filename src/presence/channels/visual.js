@@ -15,7 +15,7 @@ export class VisualChannel {
   setState(level, label) {
     if (this._level === level) return;
     this._level = level;
-    const active = level !== 'none';
+    const active = level === 'person' || level === 'face';
     if (this.stage) {
       this.stage.classList.toggle('presence-present', active);
       this.stage.classList.toggle('presence-face', level === 'face');

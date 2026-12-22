@@ -42,9 +42,27 @@ export async function launchChrome() {
   });
 }
 
-/** Open the app in a new tab and collect uncaught page errors. */
-export async function openApp(browser, url) {
+/**
+ * Open the app in a new tab and collect uncaught page errors.
+ * `window.__workers` and `window.__results` count workers and detection results.
+ * @param {string | (() => void)} [setup] runs in the page before any app code
+ */
+export async function openApp(browser, url, setup) {
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => {
+    window.__workers = 0;
+    window.__results = 0;
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        window.__workers += 1;
+        this.addEventListener('message', (e) => {
+          if (e.data?.type === 'result') window.__results += 1;
+        });
+      }
+    };
+  });
+  if (setup) await page.evaluateOnNewDocument(setup);
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto(url, { waitUntil: 'load' });
@@ -56,8 +74,35 @@ export const readUi = (page) =>
     status: document.getElementById('status').textContent,
     lamp: document.getElementById('presence-lamp').dataset.state,
     backend: document.getElementById('hud-backend').textContent,
+    tracks: document.getElementById('hud-tracks').textContent,
+    canStart: !document.getElementById('start').disabled,
+    title: document.title,
+    hidden: document.hidden,
+    workers: window.__workers,
+    results: window.__results,
   }));
+
+/** Click in the page: a real mouse click waits for rendering, which hidden tabs do not do. */
+export const click = (page, selector) => page.$eval(selector, (el) => el.click());
+
+export async function startDetecting(page) {
+  const before = (await readUi(page)).results;
+  await click(page, '#start');
+  await page.waitForFunction((n) => window.__results > n + 3, { timeout: 45_000, polling: 200 }, before);
+}
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Wait on a timer, because animation frames stop in hidden tabs. */
 export const waitForUi = (page, predicate, timeout = 45_000) =>
   page.waitForFunction(predicate, { timeout, polling: 200 });
+
+/** Put another tab in front of `page` while `fn` runs. */
+export async function whileHidden(page, fn) {
+  const other = await page.browser().newPage();
+  await other.bringToFront();
+  await waitForUi(page, () => document.hidden, 5000);
+  await fn();
+  await other.close();
+  await page.bringToFront();
+}
