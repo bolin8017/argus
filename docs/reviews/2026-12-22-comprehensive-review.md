@@ -33,6 +33,7 @@ with synthetic boxes. Baseline: 27/27 unit tests pass, `npm run build` and
 | app-5 | L | `src/app.js:126-149,202-203` | `[tested]` Stop during an inference lets the finishing frame redraw: boxes stay on the canvas and the HUD shows 2 tracks after `stopped`. |
 | app-6 | L | `src/detector/ort-loader.js:25-37` | `[tested]` One failed runtime download is cached as a rejected promise. Pressing Start again fails without a new request until the page is reloaded. |
 | app-7 | L | `src/app.js:79-107` | The camera prompt appears only after all models are downloaded. |
+| app-8 | L | `src/pipeline/face.js:136-160` | `[tested]` The green face box is drawn away from the face. Human returns wrong coordinates when the crop is not square: in a 363x512 crop the box center came back at x=120 instead of about 166. Padding each crop to a square corrects it. Alerts are unaffected; they use only whether a face exists. |
 
 Columns: ID = finding key; Sev = H user-visible breakage, M silent misbehavior or broken contract,
 L edge case or hygiene; Where = file and lines; Finding = behavior and evidence.
@@ -87,6 +88,8 @@ found.
 
 ## Open product question
 
+Answered 2026-12-22: the camera faces the user, so batch 4 should leave the user out.
+
 The default minimum is one person. On a laptop whose camera faces the user, the user alone triggers
 6 alerts a minute in the standard preset `[tested]`. Raising the minimum to 2 is the current
 workaround and leads to alert-4. The lasting fix is for Argus to know which person is the user.
@@ -101,7 +104,7 @@ workaround and leads to alert-4. The lasting fix is for Argus to know which pers
 | 4 | Ignore the user's own person and face | alert-4, product question | 2, a product decision |
 | 5 | Cache large assets, guard the 25 MiB limit, upgrade the runtime | infra-1, infra-2, infra-4, infra-5, infra-6 | 1 |
 | 6 | Harden the development server | dev-1 | none |
-| 7 | Documents, notices and dead code | docs-1, docs-2, code-1, ui-1 | none |
+| 7 | Documents, notices, dead code and display fixes | docs-1, docs-2, code-1, ui-1, app-8 | none |
 
 Columns: Order = suggested sequence; Batch = one concern, one pull request; Findings = IDs above;
 Depends on = batches or decisions that must land first.
