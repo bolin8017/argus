@@ -37,7 +37,7 @@ Argus 也能在有人來時切到另一個分頁：自動開啟你指定的網�
 ## 亮點
 
 - **瀏覽器內 ML：** 不把影像送到伺服器，不需要桌面 agent，也不用安裝 Python、Docker 或 GPU driver。
-- **兩階段視覺管線：** 先用 YOLO11n 找人，再只在人物 ROI 內跑 BlazeFace，降低不必要的臉部推論。
+- **兩階段視覺管線：** 先用 YOLO11n 找人，再只在人物 ROI 內跑 YuNet，降低不必要的臉部推論。
 - **可展示的工程完整度：** real-time video loop、tracking smoothing、alert state machine、unit tests、CI、Cloudflare Pages deployment 都有實作。
 - **靜態網站部署：** production 版本只有 HTML、JavaScript、vendored browser runtimes、model assets 和必要的 isolation headers。
 
@@ -55,7 +55,7 @@ Argus 也能在有人來時切到另一個分頁：自動開啟你指定的網�
 webcam frame
   -> person detector：YOLO11n + ONNX Runtime Web
   -> track smoothing：ByteTrack-lite
-  -> face detector：Human / BlazeFace inside person ROIs
+  -> face detector：YuNet inside person ROIs
   -> graded alert coordinator
   -> sound / notification / corner window
 ```

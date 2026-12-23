@@ -37,7 +37,7 @@ Alerts can use an in-page sound, a system notification, and color in the corner 
 ## Why It Stands Out
 
 - **Browser-only ML:** video stays in the browser; there is no server-side inference path.
-- **Two-stage vision pipeline:** YOLO11n finds people first; BlazeFace runs only inside person ROIs.
+- **Two-stage vision pipeline:** YOLO11n finds people first; YuNet runs only inside person ROIs.
 - **Portfolio-ready engineering:** real-time video loop, tracker smoothing, alert state machines, unit tests, CI, and Cloudflare Pages deployment.
 - **Static deployment:** the production app is HTML, JavaScript, vendored browser runtimes, model assets, and isolation headers.
 
@@ -55,7 +55,7 @@ For the best demo, use a Chromium-class browser. Keep the tab open; Argus looks 
 webcam frame
   -> person detector: YOLO11n + ONNX Runtime Web
   -> track smoothing: ByteTrack-lite
-  -> face detector: Human / BlazeFace inside person ROIs
+  -> face detector: YuNet inside person ROIs
   -> graded alert coordinator
   -> sound / notification / corner window
 ```
