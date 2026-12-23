@@ -22,6 +22,8 @@ import {
 } from './channels/notification.js';
 import { VisualChannel } from './channels/visual.js';
 
+const FAILURE_LABEL = '偵測中斷';
+
 export class PresenceCoordinator {
   constructor() {
     /** @type {import('./settings.js').AlertSettings} */ this.settings = loadSettings();
@@ -172,9 +174,10 @@ export class PresenceCoordinator {
     }
   }
 
-  /** Call on Start (user gesture) before the inference loop runs. */
+  /** Call directly from the Start click, so audio and notifications can be unlocked. */
   async onSessionStart() {
     this._running = true;
+    this.visual.clear();
     await this.sound.unlock();
     if (this.settings.channels.notification && getNotificationPermission() === 'default') {
       await requestNotificationPermission();
@@ -239,6 +242,12 @@ export class PresenceCoordinator {
     this.faceState.reset();
     this.alertState.reset();
     this.visual.clear();
+  }
+
+  /** Detection ended on its own: tell the user once through every enabled channel. */
+  reportFailure() {
+    if (this.settings.channels.visual) this.visual.setState('failed', FAILURE_LABEL);
+    this._fireChannels('failed', FAILURE_LABEL);
   }
 
   resetToDefaults() {

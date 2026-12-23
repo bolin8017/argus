@@ -186,7 +186,9 @@
         background: var(--danger);
         box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
       }
+      .presence-lamp[data-state="failed"] .dot { background: #facc15; box-shadow: 0 0 8px rgba(250, 204, 21, 0.7); }
       .presence-lamp[data-state="none"] .label::after { content: '無人'; }
+      .presence-lamp[data-state="failed"] .label::after { content: '偵測中斷'; }
       .presence-lamp[data-state="person"] .label::after { content: '有人'; }
       .presence-lamp[data-state="face"] .label::after { content: '偵測到臉'; }
 
@@ -366,7 +368,7 @@
       webcam permission. On WebGPU-capable browsers (Chrome/Edge ≥ 113) the
       backend will say <code>webgpu</code>; on Safari / Firefox without WebGPU
       it falls back to threaded WASM (<code>wasm</code>).
-      身後有人提醒需保持分頁開啟；背景分頁音訊可能被節流，系統通知在部分裝置上較可靠。
+      分頁需保持開啟。Chrome／Edge 切到其他分頁或最小化後仍會繼續偵測；其他瀏覽器會暫停，分頁標題會顯示「已暫停」。
       Mobile Safari 對相機與背景行為較嚴格。
     </footer>
 

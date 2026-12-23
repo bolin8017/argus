@@ -44,6 +44,7 @@ const OUTPUT_NAME = 'output0';
  * @property {number} [iouThreshold=0.45]  // Ultralytics default
  * @property {number} [maxDetections=100]
  * @property {number[]} [classFilter]      // keep only these class ids; undefined = keep all
+ * @property {'webgpu' | 'wasm'} [backend] // default: WebGPU when available
  */
 
 export class YoloDetector {
@@ -61,7 +62,7 @@ export class YoloDetector {
     /** @type {import('onnxruntime-web').InferenceSession | null} */
     this.session = null;
     this.ort = null;
-    this.backend = null;
+    this.backend = opts.backend ?? null;
 
     // Reusable buffers (constructed lazily in init()).
     this._inputBuf = null; // Float32Array, length 1*3*640*640.
@@ -70,7 +71,9 @@ export class YoloDetector {
   }
 
   async init() {
-    const { ort, session, backend } = await loadOrtSession(this.modelUrl);
+    const { ort, session, backend } = await loadOrtSession(this.modelUrl, {
+      backend: this.backend ?? undefined,
+    });
     this.ort = ort;
     this.session = session;
     this.backend = backend;
@@ -93,7 +96,7 @@ export class YoloDetector {
   }
 
   /**
-   * Run one inference on an HTMLVideoElement / HTMLImageElement / ImageBitmap.
+   * Run one inference on a VideoFrame / ImageBitmap / video / image / canvas.
    * The caller is responsible for ensuring the source has non-zero dimensions
    * (e.g. video readyState >= HAVE_CURRENT_DATA).
    *
@@ -204,9 +207,10 @@ export class YoloDetector {
   }
 }
 
-function readSourceSize(source) {
-  const srcW = source.videoWidth ?? source.naturalWidth ?? source.width ?? 0;
-  const srcH = source.videoHeight ?? source.naturalHeight ?? source.height ?? 0;
+/** Pixel size of anything drawable; VideoFrame has only the display* pair. */
+export function readSourceSize(source) {
+  const srcW = source.displayWidth ?? source.videoWidth ?? source.naturalWidth ?? source.width ?? 0;
+  const srcH = source.displayHeight ?? source.videoHeight ?? source.naturalHeight ?? source.height ?? 0;
   return { srcW, srcH };
 }
 

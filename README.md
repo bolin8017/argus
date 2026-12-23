@@ -33,7 +33,7 @@ Open the live site and grant camera permission:
 
 **https://argus-bnl.pages.dev/**
 
-For the best demo, use a Chromium-class browser. Safari and Firefox fall back to WASM where supported. Keep the tab open; background audio, camera, and notification behavior vary by browser and OS.
+For the best demo, use a Chromium-class browser. Keep the tab open: Chrome and Edge go on detecting while it is hidden or minimized, other browsers pause and say so in the tab title. Safari and Firefox fall back to WASM where WebGPU is missing.
 
 ## Architecture at a Glance
 
