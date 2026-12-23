@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Download Phase 1 detector weights from Hugging Face into models/.
+ * Download Phase 1 detector weights into models/, from Hugging Face or, when
+ * that fails, from our own live site, which serves the same file.
  *
  * Default target: webnn/yolo11n -> onnx/yolo11n.onnx (fp32, COCO 80-class,
  * input 1x3x640x640, license AGPL-3.0). The .pt was exported to ONNX upstream
@@ -13,7 +14,8 @@
  *     commit to WebGPU-only.
  *
  * Verification: HF serves an LFS pointer whose `x-linked-etag` header is the
- * SHA-256 of the resolved file. We sha256 the downloaded bytes and compare.
+ * SHA-256 of the resolved file. We sha256 the downloaded bytes and compare,
+ * whichever source they came from.
  *
  * Idempotent: if the destination file already exists with the right size AND
  * sha256, we skip. Pass --force to re-download.
@@ -35,7 +37,10 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 // Static manifest of supported weights. Extend this when adding YOLOX, etc.
 const MODELS = {
   'yolo11n': {
-    url: 'https://huggingface.co/webnn/yolo11n/resolve/main/onnx/yolo11n.onnx',
+    urls: [
+      'https://huggingface.co/webnn/yolo11n/resolve/main/onnx/yolo11n.onnx',
+      'https://argus-bnl.pages.dev/models/yolo11n.onnx',
+    ],
     dst: 'models/yolo11n.onnx',
     expectedSize: 10720228,
     // From `x-linked-etag` (LFS oid = sha256 of file content).
@@ -43,7 +48,7 @@ const MODELS = {
     notes: 'YOLO11n fp32, 1x3x640x640, COCO80. License: AGPL-3.0 (Ultralytics).',
   },
   'yolo11n-fp16': {
-    url: 'https://huggingface.co/webnn/yolo11n/resolve/main/onnx/yolo11n_fp16.onnx',
+    urls: ['https://huggingface.co/webnn/yolo11n/resolve/main/onnx/yolo11n_fp16.onnx'],
     dst: 'models/yolo11n_fp16.onnx',
     expectedSize: 5404656,
     expectedSha256: '1a9c5f9db58e64e15e08d7fabffe233bbb80cd1bf08d406c89ff82c8fdce64ae',
@@ -148,7 +153,7 @@ async function main() {
   }
   if (opts.list) {
     for (const [k, v] of Object.entries(MODELS)) {
-      console.log(`${k}\t${fmtMiB(v.expectedSize)}\t${v.url}`);
+      console.log(`${k}\t${fmtMiB(v.expectedSize)}\t${v.urls[0]}`);
     }
     return;
   }
@@ -170,22 +175,31 @@ async function main() {
   const tmp = `${dst}.partial`;
   await rm(tmp, { force: true });
   console.log(`[fetch-model] downloading ${opts.name} -> ${model.dst}`);
-  console.log(`              src: ${model.url}`);
+  for (const [i, url] of model.urls.entries()) {
+    console.log(`              src: ${url}`);
+    try {
+      await downloadVerified(url, tmp, model);
+      break;
+    } catch (err) {
+      await rm(tmp, { force: true });
+      if (i === model.urls.length - 1) throw err;
+      console.warn(`[fetch-model] ${err.message || err}; trying the next source`);
+    }
+  }
 
-  const received = await downloadTo(model.url, tmp, model.expectedSize);
+  await rename(tmp, dst);
+  console.log(`[fetch-model] ok: ${model.dst}  ${fmtMiB(model.expectedSize)}  sha256=${model.expectedSha256.slice(0, 12)}…`);
+}
 
+async function downloadVerified(url, tmp, model) {
+  const received = await downloadTo(url, tmp, model.expectedSize);
   if (received !== model.expectedSize) {
-    await rm(tmp, { force: true });
     throw new Error(`size mismatch: received ${received}, expected ${model.expectedSize}`);
   }
   const sha = await sha256File(tmp);
   if (sha !== model.expectedSha256) {
-    await rm(tmp, { force: true });
     throw new Error(`sha256 mismatch:\n  got      ${sha}\n  expected ${model.expectedSha256}`);
   }
-
-  await rename(tmp, dst);
-  console.log(`[fetch-model] ok: ${model.dst}  ${fmtMiB(received)}  sha256=${sha.slice(0, 12)}…`);
 }
 
 main().catch((err) => {
