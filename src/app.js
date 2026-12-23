@@ -112,6 +112,8 @@ async function start() {
 
   // Without a click, Chrome allows sound only once the camera is on.
   void presence.sound.unlock();
+  // Now, not when the models are ready: the user may be on another page by then.
+  const cornerFollows = view.corner.follow();
 
   const [track] = state.stream.getVideoTracks();
   try {
@@ -149,7 +151,7 @@ async function start() {
   showButton(els.stopBtn);
   els.previewBtn.hidden = false;
   els.cornerBtn.hidden = !view.corner.supported;
-  view.setPhase('watching', { detail: awayAdvice(view.corner.follow()) });
+  view.setPhase('watching', { detail: awayAdvice(cornerFollows) });
   engine.start(els.video, track);
   showPause();
   startHudTicker();
