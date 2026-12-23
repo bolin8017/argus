@@ -31,6 +31,7 @@ const PERMISSION_HINTS = {
 };
 const COVER_BLOCKED_HINT =
   'Chrome 擋住了自動跳出的視窗。點網址列右邊「已封鎖彈出式視窗」的圖示，選「一律允許」，再按「試試看」。';
+const COVER_BAD_URL = '這不是網址，請填像 https://example.com 這樣的網址，或留空改用筆記。';
 /** How long a rehearsed alert stays on screen. */
 const TRY_MS = 3000;
 
@@ -72,6 +73,7 @@ export class PresenceCoordinator {
     const chVisual = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-visual'));
     const chCover = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-cover'));
     const coverLevel = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-cover-level'));
+    const coverUrl = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-cover-url'));
     const coverExtras = document.getElementById('alert-cover-extras');
     const ignoreSelf = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ignore-self'));
     const modes = /** @type {NodeListOf<HTMLInputElement>} */ (panel.querySelectorAll('[name="alert-mode"]'));
@@ -101,6 +103,7 @@ export class PresenceCoordinator {
       if (chVisual) chVisual.checked = s.channels.visual;
       if (chCover) chCover.checked = s.channels.cover;
       if (coverLevel) coverLevel.value = s.coverLevel;
+      if (coverUrl) coverUrl.value = s.coverUrl;
       if (coverExtras) coverExtras.hidden = !s.channels.cover;
       if (ignoreSelf) ignoreSelf.checked = s.ignoreSelf;
       for (const radio of modes) radio.checked = radio.value === s.alertMode;
@@ -142,6 +145,14 @@ export class PresenceCoordinator {
       if (chCover.checked) this._probeCover();
     });
     coverLevel?.addEventListener('change', () => persist({ coverLevel: coverLevel.value }));
+    coverUrl?.addEventListener('change', () => {
+      const typed = coverUrl.value;
+      persist({ coverUrl: typed });
+      const bad = typed.trim() !== '' && this.settings.coverUrl === '';
+      if (bad) coverUrl.value = typed; // leave it there to be corrected
+      coverUrl.setCustomValidity(bad ? COVER_BAD_URL : '');
+      coverUrl.reportValidity();
+    });
     document.getElementById('alert-cover-try')?.addEventListener('click', () => this._probeCover());
     ignoreSelf?.addEventListener('change', () => {
       persist({ ignoreSelf: ignoreSelf.checked });
@@ -195,7 +206,7 @@ export class PresenceCoordinator {
   }
 
   _probeCover() {
-    this._showCoverHint(!this.cover.probe());
+    this._showCoverHint(!this.cover.probe(this.settings.coverUrl));
   }
 
   _showCoverHint(blocked) {
@@ -258,7 +269,7 @@ export class PresenceCoordinator {
       this._alerted = false;
     } else if (this._shouldCover(actualLevel)) this._coverBrowser();
     // Closing the notes while the visitor is still there means the user has seen them.
-    if (this._hush === 'covered' && !this.cover.isOpen) this._hush = 'quiet';
+    if (this._hush === 'covered' && this.cover.wasClosed) this._hush = 'quiet';
     const alertResult = this.alertState.tick(firingLevel, this.settings, nowMs);
     // The first alert always goes out: another program may hide the notes, and Chrome cannot tell.
     const alerting = alertResult.fire && (this._hush === '' || (this._hush === 'covered' && !this._alerted));
@@ -288,7 +299,7 @@ export class PresenceCoordinator {
 
   _coverBrowser() {
     this._coverTried = true;
-    const covered = this.cover.open();
+    const covered = this.cover.open(this.settings.coverUrl);
     this._showCoverHint(!covered);
     if (covered) this._hush = 'covered';
   }

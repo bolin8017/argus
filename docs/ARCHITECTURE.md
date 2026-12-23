@@ -68,11 +68,12 @@ The button in the window follows the state. `知道了` keeps the rest of a visi
 
 ### Covering the browser
 
-With the `cover` channel on, `src/presence/channels/cover.js` opens `/notes/` in a pop-up window as large as the screen, once per visit.
+With the `cover` channel on, `src/presence/channels/cover.js` opens the user's `coverUrl`, or `/notes/` when that is empty, in a pop-up window as large as the screen, once per visit.
 
 - A hidden page may open a window without a click only after the user allows pop-ups for the site. It can never bring an existing tab or window to the front, so notes that lost the focus are closed and opened again.
 - A page cannot tell whether another program hides its window: Chrome reports the notes as focused either way. The first alert therefore always goes out, and only the repeats are dropped.
 - While the notes are up, the corner window shows the color but no words about the visitor, who may be reading along.
+- `Cross-Origin-Opener-Policy: same-origin` cuts the tie to a page of another site. Argus then cannot see whether it is still open, nor close it, so every visit opens a new window and the user closes it. `same-origin-allow-popups` would keep the tie, but would also let that page navigate the Argus tab.
 - The notes stay until the user closes them. The visitor may only have stepped out of the camera's view.
 
 People are marked by box only. The face box is drawn on `tests/face.html`, not in the app, where the label says whether a face is visible.

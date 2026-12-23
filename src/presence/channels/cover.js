@@ -1,6 +1,6 @@
 /**
- * Covers the browser with a page of notes, in a window of its own that also
- * hides the tab strip.
+ * Covers the browser with a page of notes or a page the user chose, in a window
+ * of its own that also hides the tab strip.
  *
  * Chrome lets a hidden page open a window without a click once the user allows
  * pop-ups for this site. It never lets one bring an existing tab or window to
@@ -8,25 +8,41 @@
  *
  * A page cannot tell whether another program hides its window: Chrome reports
  * the notes as focused even then. So covering never replaces an alert.
+ *
+ * Our Cross-Origin-Opener-Policy cuts the tie to a page of another site: we can
+ * open it, but neither see whether it is still open nor close it.
  */
 
 const PAGE = '/notes/';
 
 export class CoverChannel {
   constructor() {
-    /** @type {Window | null} */ this._window = null;
+    /** The notes, while we hold them. @type {Window | null} */ this._window = null;
   }
 
+  /** Whether the notes are open. */
   get isOpen() {
     return this._window !== null && !this._window.closed;
   }
 
-  /** @returns {boolean} false when Chrome blocks pop-ups here */
-  open() {
-    if (this.isOpen && this._window.document.hasFocus()) return true;
+  /** Whether the user has closed the notes. */
+  get wasClosed() {
+    return this._window !== null && this._window.closed;
+  }
+
+  /**
+   * @param {string} [url] a page of another site; the notes when empty
+   * @returns {boolean} false when Chrome blocks pop-ups here
+   */
+  open(url = '') {
+    if (!url && this.isOpen && this._window.document.hasFocus()) return true;
     this.close();
-    this._window = openWindow();
-    return this._window !== null;
+    return this._keep(openWindow(url), url);
+  }
+
+  _keep(opened, url) {
+    this._window = url ? null : opened;
+    return opened !== null;
   }
 
   close() {
@@ -37,18 +53,19 @@ export class CoverChannel {
   /**
    * Call from a click. The first window uses the click up, so the second one
    * tells whether Chrome allows windows without a click, and stays as a preview.
+   * @param {string} [url] as for open()
    * @returns {boolean}
    */
-  probe() {
+  probe(url = '') {
     this.close();
-    const first = openWindow();
-    this._window = openWindow();
+    const first = openWindow('');
+    const allowed = this._keep(openWindow(url), url);
     first?.close();
-    return this._window !== null;
+    return allowed;
   }
 }
 
-function openWindow() {
+function openWindow(url) {
   const { availLeft = 0, availTop = 0, availWidth, availHeight } = screen;
-  return window.open(PAGE, '_blank', `popup,left=${availLeft},top=${availTop},width=${availWidth},height=${availHeight}`);
+  return window.open(url || PAGE, '_blank', `popup,left=${availLeft},top=${availTop},width=${availWidth},height=${availHeight}`);
 }

@@ -24,7 +24,7 @@ Leave the tab and a small window appears in the corner of the screen, on top of 
 
 When a colleague stops by to talk, click `知道了` in that window: Argus stays quiet until they leave.
 
-Argus can also cover the browser when someone comes. A page of your own notes opens in a window that hides everything, tab strip included, and `收起筆記` brings your screen back once they are gone. This is off by default, needs Chrome's permission for pop-ups on this site, and cannot cover other programs.
+Argus can also cover the browser when someone comes. A page you choose, or a page of notes, opens in a window that hides everything, tab strip included. Close it to get your screen back. This is off by default, needs Chrome's permission for pop-ups on this site, and cannot cover other programs.
 
 Alerts can use an in-page sound, a system notification, and color in the corner window, the tab title, and the tab icon. An alert can be tried without a visitor. A log shows when someone came and how long they stayed, in memory only and without pictures. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
 

@@ -1,5 +1,6 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 
 import { click, launchChrome, openApp, readCorner, sleep, startDetecting, startServer, waitForUi } from './harness.mjs';
 
@@ -41,6 +42,37 @@ test('notes cover the browser once per visit', async () => {
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
+  }
+});
+
+test('a page of another site can cover the browser instead', async () => {
+  const site = createServer((req, res) => res.end('work')).listen(0);
+  const browser = await launchChrome(WEBCAM);
+  try {
+    const { page, errors } = await openApp(browser, server.url);
+    const work = `http://127.0.0.1:${site.address().port}/`;
+    const workPages = async () => (await browser.pages()).filter((p) => p.url() === work);
+    await page.$eval('#alert-cover-url', (el, url) => {
+      el.value = url;
+      el.dispatchEvent(new Event('change'));
+    }, work);
+    await click(page, '#alert-ch-cover');
+    await sleep(500);
+    const previews = await workPages();
+    assert.equal(previews.length, 1);
+    await previews[0].close();
+
+    await startDetecting(page);
+    await page.click('#corner-open');
+    await waitForUi(page, () => window.documentPictureInPicture.window?.document.body.textContent.includes('Argus'));
+    await sleep(1500); // the tie to the other site is cut by now, which must not look like a closed window
+    assert.deepEqual(await readCorner(page), { tone: 'face', text: 'Argus', button: '' });
+    assert.equal((await workPages()).length, 1);
+    assert.equal((await notesOf(browser)).length, 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    site.close();
   }
 });
 
