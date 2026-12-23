@@ -71,7 +71,7 @@ button {
   cursor: pointer;
 }
 button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-button.primary, .try button, .extras button, select { background: var(--field); border-color: var(--edge); }
+button.primary, .try button, .extras button, select, .field input { background: var(--field); border-color: var(--edge); }
 button.primary { font-weight: 500; }
 button.primary:hover, .try button:hover { border-color: var(--ink); }
 button:disabled { opacity: 0.6; cursor: progress; }
@@ -102,7 +102,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .extras .row { gap: 0.6rem; }
 .hint:empty { display: none; }
 .hint { font-size: 0.9375rem; font-weight: 500; }
-select { min-height: 2.75rem; padding: 0.4rem 0.7rem; font: inherit; font-size: 0.9375rem; color: inherit; border: 1px solid var(--edge); border-radius: 0.5rem; }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.field input { flex: 1 1 16rem; }
+select, .field input { min-height: 2.75rem; padding: 0.4rem 0.7rem; font: inherit; font-size: 0.9375rem; color: inherit; border: 1px solid var(--edge); border-radius: 0.5rem; }
 
 .switch { display: inline-flex; align-items: center; gap: 0.7rem; cursor: pointer; }
 [role="switch"] {

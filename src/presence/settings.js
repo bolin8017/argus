@@ -55,6 +55,7 @@ export const ALERT_MODES = [
  * @typedef {object} AlertSettings
  * @property {{ sound: boolean, notification: boolean, visual: boolean, cover: boolean }} channels
  * @property {'person' | 'face'} coverLevel what it takes to cover the browser
+ * @property {string} coverUrl the page that covers it; empty means the notes
  * @property {'quiet' | 'standard' | 'sensitive' | 'custom'} alertMode
  * @property {number} enterMs how long someone must be seen before they count as present
  * @property {boolean} ignoreSelf leave the person nearest the camera out: that is the user
@@ -78,6 +79,7 @@ export const DEFAULTS = {
     cover: false,
   },
   coverLevel: 'person',
+  coverUrl: '',
   alertMode: ALERT_MODE_STANDARD,
   ignoreSelf: true,
   enterMs: STANDARD_PRESET.enterMs,
@@ -133,6 +135,7 @@ export function normalizeSettings(raw) {
       cover: bool(ch.cover, DEFAULTS.channels.cover),
     },
     coverLevel: r.coverLevel === 'face' ? 'face' : DEFAULTS.coverLevel,
+    coverUrl: webAddress(r.coverUrl),
     alertMode: baseMode,
     ignoreSelf: bool(r.ignoreSelf, DEFAULTS.ignoreSelf),
     enterMs: clampInt(r.enterMs, 0, 5000, preset.enterMs),
@@ -160,6 +163,19 @@ export function normalizeSettings(raw) {
 function migrate(saved) {
   if (saved.ignoreSelf !== undefined || !(saved.minPersonCount > 1)) return saved;
   return { ...saved, minPersonCount: saved.minPersonCount - 1 };
+}
+
+/** A web address as people type it, or '' when it is not one. */
+function webAddress(v) {
+  const text = typeof v === 'string' ? v.trim() : '';
+  // Browsers would turn spaces into part of a host name; Node refuses them.
+  if (!text || /\s/.test(text)) return '';
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 function bool(v, fallback) {

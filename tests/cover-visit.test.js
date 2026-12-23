@@ -21,9 +21,12 @@ function start(t, { cover = true, allowed = true } = {}) {
   presence._fireChannels = (level) => alerts.push(level);
   let covers = 0;
   let open = false;
+  let closed = false;
+  const opened = [];
   presence.cover = {
     get isOpen() { return open; },
-    open: () => { covers += 1; open = allowed; return allowed; },
+    get wasClosed() { return closed; },
+    open: (url) => { covers += 1; opened.push(url); open = allowed; closed = false; return allowed; },
     close: () => { open = false; },
   };
   presence._running = true;
@@ -35,7 +38,7 @@ function start(t, { cover = true, allowed = true } = {}) {
     }
     return shown.at(-1);
   };
-  return { presence, run, alerts, covers: () => covers, closeNotes: () => { open = false; } };
+  return { presence, run, alerts, covers: () => covers, opened, closeNotes: () => { open = false; closed = true; } };
 }
 
 test('a visit covers the browser once and alerts once', (t) => {
@@ -44,6 +47,7 @@ test('a visit covers the browser once and alerts once', (t) => {
   assert.equal(s.covers(), 0);
   assert.equal(s.run(30, [USER, VISITOR]).hush, 'covered');
   assert.equal(s.covers(), 1);
+  assert.deepEqual(s.opened, [''], 'the notes, as no page was chosen');
   assert.deepEqual(s.alerts, ['person'], 'repeats stay out, the first alert does not');
 
   s.closeNotes(); // the user goes back while the visitor is still there
