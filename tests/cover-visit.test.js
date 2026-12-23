@@ -16,7 +16,8 @@ function start(t, { cover = true, allowed = true } = {}) {
   const shown = [];
   const visual = { setState: (level, label, opts) => shown.push({ level, ...opts }) };
   const presence = new PresenceCoordinator(visual);
-  presence.settings = { ...presence.settings, channels: { sound: true, notification: false, visual: true, cover } };
+  const channels = { sound: true, notification: false, visual: true, cover };
+  presence.settings = { ...presence.settings, channels, coverUrl: '' };
   const alerts = [];
   presence._fireChannels = (level) => alerts.push(level);
   let covers = 0;
@@ -47,7 +48,7 @@ test('a visit covers the browser once and alerts once', (t) => {
   assert.equal(s.covers(), 0);
   assert.equal(s.run(30, [USER, VISITOR]).hush, 'covered');
   assert.equal(s.covers(), 1);
-  assert.deepEqual(s.opened, [''], 'the notes, as no page was chosen');
+  assert.deepEqual(s.opened, [''], 'the notes, as the address is empty');
   assert.deepEqual(s.alerts, ['person'], 'repeats stay out, the first alert does not');
 
   s.closeNotes(); // the user goes back while the visitor is still there

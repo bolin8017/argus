@@ -76,7 +76,7 @@ The button in the window follows the state. `知道了` keeps the rest of a visi
 
 ### Covering the browser
 
-With the `cover` channel on, `src/presence/channels/cover.js` opens the user's `coverUrl`, or `/notes/` when that is empty, in a new tab, once per visit. The tab comes to the front, together with its window when the user is in another Chrome window, and closing it leads back to the tab they were on (measured in Chrome 159).
+With the `cover` channel on, `src/presence/channels/cover.js` opens the user's `coverUrl` (Google until they choose), or `/notes/` when that is empty, in a new tab, once per visit. The tab comes to the front, together with its window when the user is in another Chrome window, and closing it leads back to the tab they were on (measured in Chrome 159).
 
 - A hidden page may open a tab without a click only after the user allows pop-ups for the site. It can never bring an existing tab to the front, so notes that lost the focus are closed and opened again.
 - A page cannot tell whether another program hides the browser: Chrome reports the notes as focused either way. The first alert therefore always goes out, and only the repeats are dropped.

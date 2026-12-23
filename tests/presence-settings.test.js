@@ -96,10 +96,12 @@ test('leaving the user out is on by default, and keeps what older settings trigg
 
 test('the cover page is a web address, completed when typed without https', () => {
   const saved = (coverUrl) => normalizeSettings({ coverUrl }).coverUrl;
+  assert.equal(saved(undefined), 'https://www.google.com/', 'until the user chooses');
+  assert.equal(saved(''), '', 'emptied on purpose: the notes');
   assert.equal(saved('https://example.com/board?id=1'), 'https://example.com/board?id=1');
   assert.equal(saved(' example.com/board '), 'https://example.com/board');
   assert.equal(saved('http://intranet:8080'), 'http://intranet:8080/');
-  for (const bad of ['', undefined, 'not a page', 'javascript://%0aalert(1)', 'file:///c:/notes.txt']) {
+  for (const bad of ['not a page', 'javascript://%0aalert(1)', 'file:///c:/notes.txt']) {
     assert.equal(saved(bad), '', String(bad));
   }
 });
