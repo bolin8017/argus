@@ -30,7 +30,7 @@ const PERMISSION_HINTS = {
   unsupported: '這個瀏覽器不支援系統通知，請改用提示音或變色。',
 };
 const COVER_BLOCKED_HINT =
-  'Chrome 擋住了自動跳出的視窗。點網址列右邊「已封鎖彈出式視窗」的圖示，選「一律允許」，再按「試試看」。';
+  'Chrome 擋住了自動開啟的分頁。點網址列右邊「已封鎖彈出式視窗」的圖示，選「一律允許」，再按「試試看」。';
 const COVER_BAD_URL = '這不是網址，請填像 https://example.com 這樣的網址，或留空改用筆記。';
 /** How long a rehearsed alert stays on screen. */
 const TRY_MS = 3000;
