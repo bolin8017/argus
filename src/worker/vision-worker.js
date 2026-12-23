@@ -19,9 +19,8 @@
 
 import { PersonPipeline } from '../pipeline/person.js';
 import { FacePipeline } from '../pipeline/face.js';
+import { FRAME_PERIOD_MS } from './frame-period.js';
 
-/** Smooth enough for the overlay, and light enough to leave running all day. */
-const MIN_FRAME_MS = 60;
 const STALL_SECONDS = 10;
 
 /** @type {PersonPipeline} */ let person;
@@ -67,16 +66,17 @@ async function readStream(stream, forSession) {
   const reader = stream.getReader();
   cancelStream = () => reader.cancel().catch(() => {}); // makes the pending or next read() return `done`
   if (forSession !== session) cancelStream();
-  let lastStart = -Infinity;
+  let due = 0;
   for (;;) {
     const { value: frame, done } = await reader.read();
     if (done) return;
     const now = performance.now();
-    if (now - lastStart < MIN_FRAME_MS) {
+    if (now < due) {
       frame.close();
       continue;
     }
-    lastStart = now;
+    // Counting from the due time keeps the average rate: camera frames rarely land on it exactly.
+    due = Math.max(due, now - FRAME_PERIOD_MS) + FRAME_PERIOD_MS;
     await handleFrame(frame, forSession);
   }
 }

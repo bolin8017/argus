@@ -9,6 +9,8 @@
  *     page is hidden, so `keepsRunningHidden` is false and the UI must say so.
  */
 
+import { FRAME_PERIOD_MS } from './frame-period.js';
+
 const WORKER_URL = '/src/worker/vision-worker.js';
 
 export class DetectionEngine {
@@ -26,6 +28,7 @@ export class DetectionEngine {
     this._session = 0;
     this._running = false;
     /** @type {HTMLVideoElement | null} */ this._video = null;
+    this._frameSentMs = -Infinity;
     this._onVisibility = () => {
       this._worker?.postMessage({ type: 'pause', paused: document.hidden });
     };
@@ -87,7 +90,10 @@ export class DetectionEngine {
       return;
     }
     if (msg.type === 'result') this.onResult(msg);
-    if (this._video) this._requestFrame();
+    if (this._video) {
+      const wait = this._frameSentMs + FRAME_PERIOD_MS - performance.now();
+      setTimeout(() => msg.session === this._session && this._requestFrame(), wait);
+    }
   }
 
   /** Drop the worker as well: whatever broke may have left it unusable. */
@@ -100,9 +106,11 @@ export class DetectionEngine {
 
   _requestFrame() {
     const video = this._video;
+    if (!video) return; // stopped while waiting
     const session = this._session;
     const send = async () => {
       if (!this._running || session !== this._session) return;
+      this._frameSentMs = performance.now();
       const frame = await createImageBitmap(video);
       this._worker?.postMessage({ type: 'frame', session, frame }, [frame]);
     };

@@ -93,6 +93,8 @@ export class FacePipeline {
   async init() {
     const { Human } = await import(/* @vite-ignore */ this.humanModuleUrl);
     this.human = new Human(this._humanConfig());
+    // Before init(), which reads it: TensorFlow.js would start eight threads that spin between frames.
+    this.human.tf.env().set('WASM_HAS_MULTITHREAD_SUPPORT', false);
     await this.human.init();
     await this.human.load();
     this.ready = true;

@@ -10,7 +10,7 @@ webcam frame
   -> PersonPipeline
        YOLO11n ONNX
        ONNX Runtime Web
-       WebGPU when available, threaded WASM fallback
+       WebGPU when available, single-threaded WASM fallback
   -> ByteTrack-lite
        IoU matching
        EMA-smoothed boxes
@@ -29,7 +29,7 @@ webcam frame
        visual lamp
 ```
 
-Detection runs in a worker because browsers stop a hidden page's video callbacks and animation frames, but not its workers. Results are capped at about 15 per second to keep an all-day session light.
+Detection runs in a worker because browsers stop a hidden page's video callbacks and animation frames, but not its workers. It looks three times a second (`src/worker/frame-period.js`) to keep an all-day session light: that is enough to notice someone walking up, and the alert timing below does not depend on the rate. Both runtimes use one thread, because more threads finish a frame sooner but burn more CPU in total.
 
 | Browser | How frames reach the worker | Tab hidden or minimized |
 |---------|-----------------------------|-------------------------|
