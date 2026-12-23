@@ -91,7 +91,7 @@ test('says how to allow the cover when Chrome blocks it, and alerts as usual', a
   const browser = await launchChrome(WEBCAM, { blockPopups: true });
   try {
     const { page } = await openApp(browser, server.url);
-    await page.$eval('.fold', (el) => { el.open = true; });
+    await page.$eval('#cover-item', (el) => { el.open = true; });
     await page.click('#alert-ch-cover'); // a real click opens one window, not two
     await waitForUi(page, () => document.getElementById('alert-cover-hint').textContent.includes('一律允許'), 5000);
 

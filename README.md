@@ -12,6 +12,8 @@ Argus is a browser-only real-time vision project. It detects people locally, tra
 
 ## What It Does
 
+On the first visit, a drawing of the desk shows what Argus does, and three steps set it up: check on the camera picture that the aisle is in view, choose how to be told, and decide whether to switch tabs. The same settings stay folded below the status afterwards.
+
 Argus watches the webcam feed and reports three factual states:
 
 - `無人`: no qualifying person is present.

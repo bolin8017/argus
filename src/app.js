@@ -11,6 +11,7 @@
  * Mirror policy: the visible <video> is CSS-mirrored (transform: scaleX(-1)),
  * the model sees the original frame, and Overlay re-mirrors its draws so that
  * the boxes follow the human in the mirror. See ui/overlay.js for the math.
+ * It shows only while the camera settings are open.
  */
 
 import { DetectionEngine } from './worker/detection-engine.js';
@@ -19,30 +20,30 @@ import { cameraProblem, formatClock, formatDuration, problemFor } from './ui/mes
 import { StatusView } from './ui/status-view.js';
 import { getPresenceCoordinator } from './presence/coordinator.js';
 import { SessionLog } from './presence/session-log.js';
-import {
-  bindVideoPreviewToggle,
-  isVideoPreviewVisible,
-  loadUiSettings,
-  saveUiSettings,
-  setSettingsGetter,
-} from './ui/display-settings.js';
+import { DeskPlan } from './ui/desk-plan.js';
+import { loadUiSettings, saveUiSettings } from './ui/display-settings.js';
+import { Setup } from './ui/setup.js';
 
 const view = new StatusView();
 const presence = getPresenceCoordinator(view);
 const log = new SessionLog();
-const getUiSettings = bindVideoPreviewToggle();
-setSettingsGetter(getUiSettings);
+const setup = new Setup({
+  onDone: () => {
+    if (view.phase === 'idle' || view.phase === 'failed') startNow();
+  },
+});
 
 const els = {
   video: /** @type {HTMLVideoElement} */ (document.getElementById('video')),
   canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('overlay')),
   startBtn: /** @type {HTMLButtonElement} */ (document.getElementById('start')),
   stopBtn: /** @type {HTMLButtonElement} */ (document.getElementById('stop')),
-  startNote: document.getElementById('start-note'),
+  cameraBtn: /** @type {HTMLButtonElement} */ (document.getElementById('camera-on')),
   autoStart: /** @type {HTMLInputElement} */ (document.getElementById('auto-start')),
   cornerBtn: /** @type {HTMLButtonElement} */ (document.getElementById('corner-open')),
-  previewBtn: /** @type {HTMLButtonElement} */ (document.getElementById('ui-show-video')),
-  stage: /** @type {HTMLElement} */ (document.querySelector('.stage')),
+  cameraItem: /** @type {HTMLDetailsElement} */ (document.getElementById('camera-item')),
+  picture: /** @type {HTMLVideoElement} */ (document.getElementById('camera-picture')),
+  stage: document.getElementById('stage'),
   logFold: /** @type {HTMLDetailsElement} */ (document.getElementById('log-fold')),
   logList: document.getElementById('log-list'),
   logEmpty: document.getElementById('log-empty'),
@@ -87,7 +88,6 @@ function showButton(button) {
 async function start() {
   els.startBtn.disabled = true;
   els.startBtn.textContent = '準備中';
-  els.startNote.hidden = true;
   view.setPhase('starting', { detail: '請在瀏覽器跳出的視窗裡允許使用攝影機。' });
   // First, while the click still counts as a user gesture for audio and notifications.
   void presence.onSessionStart();
@@ -124,7 +124,7 @@ async function start() {
     return;
   }
   els.stage.style.aspectRatio = `${els.video.videoWidth} / ${els.video.videoHeight}`;
-  els.stage.classList.add('stage--live');
+  showPicture();
 
   view.setPhase('starting', { detail: '攝影機好了，正在準備約 16 MB 的偵測模型。' });
   try {
@@ -149,7 +149,6 @@ async function start() {
 
   state.running = true;
   showButton(els.stopBtn);
-  els.previewBtn.hidden = false;
   els.cornerBtn.hidden = !view.corner.supported;
   view.setPhase('watching', { detail: awayAdvice(cornerFollows) });
   engine.start(els.video, track);
@@ -171,7 +170,7 @@ function endSession() {
   for (const t of state.stream?.getTracks() ?? []) t.stop();
   state.stream = null;
   els.video.srcObject = null;
-  els.stage.classList.remove('stage--live');
+  showPicture();
   clearInterval(hudInterval);
   lastResultMs = 0;
   state.lastTracks = [];
@@ -179,7 +178,6 @@ function endSession() {
   state.overlay?.clear();
   presence.stop();
   view.corner.unfollow();
-  els.previewBtn.hidden = true;
   els.cornerBtn.hidden = true;
   if (log.update('none', '', Date.now())) renderLog();
   showPause();
@@ -226,13 +224,25 @@ function onResult({ tracks, faces, detectMs, faceMs }) {
     renderLog();
     showAwayVisit();
   }
-  if (isVideoPreviewVisible()) {
+  if (els.picture.srcObject) {
     state.overlay?.drawPeople(tracks, {
       selfId: seen.selfId,
       faceIds: new Set(faces.map((face) => face.trackId)),
     });
-  } else state.overlay?.clear();
+  }
 }
+
+/** The camera picture costs decoding and drawing, so it runs only where the user can see it. */
+function showPicture() {
+  const stream = els.cameraItem.open ? state.stream : null;
+  els.stage.hidden = !stream;
+  if (els.picture.srcObject === stream) return;
+  els.picture.srcObject = stream;
+  state.overlay?.clear();
+  // Closing the settings again interrupts play(), which is fine.
+  if (stream) els.picture.play().catch(() => {});
+}
+els.cameraItem.addEventListener('toggle', showPicture);
 
 /** In the corner window, or right in the log when the user can see this page. */
 function showAwayVisit() {
@@ -272,10 +282,15 @@ function startHudTicker() {
 }
 
 function startNow() {
+  if (setup.step === 0) setup.finish();
   start().catch((err) => console.error('[app] start crashed:', err));
 }
 
 els.startBtn?.addEventListener('click', startNow);
+els.cameraBtn.addEventListener('click', () => {
+  startNow();
+  setup.next.focus({ preventScroll: true }); // this button goes away
+});
 els.stopBtn?.addEventListener('click', () => {
   endSession();
   view.corner.close();
@@ -302,3 +317,7 @@ window.addEventListener('unhandledrejection', (e) => {
 els.autoStart.checked = loadUiSettings().autoStart;
 els.autoStart.addEventListener('change', () => saveUiSettings({ autoStart: els.autoStart.checked }));
 if (els.autoStart.checked) startNow();
+else if (!setup.isDone) {
+  els.startBtn.textContent = '不設定，直接開始';
+  new DeskPlan().walkIn();
+}

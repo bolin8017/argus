@@ -46,7 +46,15 @@ The page never claims to be watching when nothing is being detected. It stops th
 
 After a stall or a crash, the next start loads a fresh worker. WebGPU falls back to WASM the same way: each attempt gets its own worker, because a failed WebGPU start leaves ONNX Runtime unusable in the worker it ran in.
 
-The visible video is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
+The camera picture shows only while the camera settings are open, in a `<video>` of its own, so nothing is decoded or drawn for it otherwise. It is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
+
+## First Visit
+
+`src/ui/setup.js` writes `data-setup` on `<html>`, and `app.css` shows the parts of the page that belong there:
+
+- `new`: the drawing from `src/ui/desk-plan.js`, with a button for the steps and one to start with the defaults.
+- `steps`: one of the `.item` sections at a time. They are the regular settings, so there is no second copy to keep in line. The camera starts in the first step and keeps running through the others.
+- `done`: the status, with the settings folded below it. Starting without the steps leads here too.
 
 ## Status and Corner Window
 
@@ -134,7 +142,7 @@ argus/
     tracker/              # ByteTrack-lite implementation
     pipeline/             # Person and face pipelines
     presence/             # Alert settings, state, coordinator, channels
-    ui/                   # Status view, corner window, messages, overlay and styles
+    ui/                   # First visit, status view, corner window, messages, overlay and styles
   scripts/
     fetch-model.mjs       # Download and verify YOLO weights
     vendor-ort.mjs        # Stage ONNX Runtime Web files
