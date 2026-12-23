@@ -28,6 +28,8 @@ export class SoundChannel {
    */
   play(volume = 0.7, level = 'person') {
     if (!this.ctx || !this.unlocked) return;
+    // The gain ramp below cannot target 0, so volume 0 means no tone at all.
+    if (!(volume > 0)) return;
     if (level === 'face') {
       this._playTone(volume, 1046, 0);
       this._playTone(volume, 1318, 0.13);

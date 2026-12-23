@@ -1,6 +1,6 @@
 # Graded presence alert - design spec
 
-**Status:** Implemented (2026-05-25, PR #5)
+**Status:** Implemented (2026-05-25, PR #5). The frame-based timings below were replaced by milliseconds; current values are in `docs/ARCHITECTURE.md`.
 **Product:** Argus - lightweight rear-facing presence alerts.  
 **Builds on:** `docs/superpowers/specs/2026-05-15-presence-alert-design.md`
 

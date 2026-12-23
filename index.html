@@ -328,15 +328,15 @@
       </button>
       <div id="alert-advanced" class="alert-advanced" hidden>
         <div class="alert-row">
-          <label>連續幀數 <input type="number" id="alert-frames" min="1" max="30" value="1"></label>
+          <label>出現多久才提醒 <input type="number" id="alert-enter" min="0" max="5000" step="100" value="200"> ms</label>
           <label>至少人數 <input type="number" id="alert-min-persons" min="1" max="20" value="1"></label>
           <label>間隔秒數 <input type="number" id="alert-interval" min="0" max="300" value="10"></label>
           <span class="alert-muted">至少人數 = 畫面上達標才通知；間隔 0 = 僅在無→有時提醒一次</span>
         </div>
         <div class="alert-row">
           <label><input type="checkbox" id="alert-confirmed-only"> 僅使用已確認追蹤</label>
-          <label>最低信心 <input type="number" id="alert-min-score" min="0" max="1" step="0.05" value="0.35"></label>
-          <label>離開遲滯幀數 <input type="number" id="alert-leave-frames" min="1" max="60" placeholder="同連續幀數"></label>
+          <label>最低信心 <input type="number" id="alert-min-score" min="0.25" max="1" step="0.05" value="0.35"></label>
+          <label>消失多久才算離開 <input type="number" id="alert-leave" min="250" max="30000" step="250" value="2000"> ms</label>
           <label>臉部時間窗 <input type="number" id="alert-face-window" min="250" max="10000" step="250" value="2000"> ms</label>
           <label>臉部命中次數 <input type="number" id="alert-face-hits" min="1" max="20" value="2"></label>
         </div>

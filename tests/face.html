@@ -142,7 +142,7 @@
           return;
         }
 
-        const { faces, faceMs } = await facePipe.detect(preview, tracks, { frameIdx: 0, fps: 30 });
+        const { faces, faceMs } = await facePipe.detect(preview, tracks);
         mFMs.textContent = faceMs.toFixed(1);
         mCount.textContent = String(faces.length);
         jsonEl.textContent = JSON.stringify({ tracks, faces }, null, 2);

@@ -1,80 +1,40 @@
 /**
- * Presence state machine — frame counters, hysteresis, repeat interval.
- */
-
-import { effectiveLeaveFrames } from './settings.js';
-
-/**
- * @typedef {'absent' | 'present'} PresenceMode
+ * Presence state machine: a person counts as present after being seen for
+ * `enterMs`, and as gone only after being unseen for `leaveMs`. Both are times,
+ * so a preset behaves the same on fast and slow devices.
  */
 
 export class PresenceState {
   constructor() {
-    /** @type {PresenceMode} */
-    this.mode = 'absent';
-    this.presentStreak = 0;
-    this.absentStreak = 0;
-    /** @type {number} */ this.lastFireMs = 0;
+    this.reset();
   }
 
   reset() {
-    this.mode = 'absent';
-    this.presentStreak = 0;
-    this.absentStreak = 0;
-    this.lastFireMs = 0;
+    this.present = false;
+    /** When the current presence began. @type {number} */ this.presentSinceMs = 0;
+    /** Start of the unbroken sighting while absent. @type {number | null} */ this.seenSinceMs = null;
+    /** @type {number} */ this.lastSeenMs = 0;
   }
 
   /**
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
    * @param {import('./settings.js').AlertSettings} settings
    * @param {number} nowMs
-   * @returns {{ fire: boolean, present: boolean, edgeEnter: boolean }}
+   * @returns {{ present: boolean, presentSinceMs: number }}
    */
   tick(tracks, settings, nowMs) {
-    const hasPerson = meetsPersonThreshold(tracks, settings);
-    let fire = false;
-    let edgeEnter = false;
-
-    if (this.mode === 'absent') {
-      if (hasPerson) {
-        this.presentStreak += 1;
-        if (this.presentStreak >= settings.consecutiveFrames) {
-          this.mode = 'present';
-          this.absentStreak = 0;
-          edgeEnter = true;
-          fire = true;
-          this.lastFireMs = nowMs;
-        }
-      } else {
-        this.presentStreak = 0;
+    if (meetsPersonThreshold(tracks, settings)) {
+      this.lastSeenMs = nowMs;
+      this.seenSinceMs ??= nowMs;
+      if (!this.present && nowMs - this.seenSinceMs >= settings.enterMs) {
+        this.present = true;
+        this.presentSinceMs = nowMs;
       }
     } else {
-      const leaveM = effectiveLeaveFrames(settings);
-      if (!hasPerson) {
-        this.absentStreak += 1;
-        if (this.absentStreak >= leaveM) {
-          this.mode = 'absent';
-          this.presentStreak = 0;
-          this.absentStreak = 0;
-        }
-      } else {
-        this.absentStreak = 0;
-        const intervalSec = settings.repeatIntervalSec;
-        if (intervalSec > 0 && this.lastFireMs > 0) {
-          const elapsed = nowMs - this.lastFireMs;
-          if (elapsed >= intervalSec * 1000) {
-            fire = true;
-            this.lastFireMs = nowMs;
-          }
-        }
-      }
+      this.seenSinceMs = null;
+      if (this.present && nowMs - this.lastSeenMs >= settings.leaveMs) this.present = false;
     }
-
-    return {
-      fire,
-      present: this.mode === 'present',
-      edgeEnter,
-    };
+    return { present: this.present, presentSinceMs: this.presentSinceMs };
   }
 }
 
