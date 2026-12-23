@@ -1,0 +1,103 @@
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.document ??= { querySelector: () => null, getElementById: () => null };
+
+const { PresenceCoordinator } = await import('../src/presence/coordinator.js');
+const { SoundChannel } = await import('../src/presence/channels/sound.js');
+const { normalizeSettings } = await import('../src/presence/settings.js');
+const { FacePipeline } = await import('../src/pipeline/face.js');
+const { ByteTrackLite } = await import('../src/tracker/bytetrack-lite.js');
+
+const PERSON = { x1: 100, y1: 0, x2: 300, y2: 600, score: 0.8, classId: 0 };
+
+/** Play a scene through the real tracker, face throttle and coordinator; return what sounded. */
+async function play({ settings = { alertMode: 'standard' }, fps, seconds, personAt, faceAt }) {
+  let now = 0;
+  const clock = mock.method(performance, 'now', () => now);
+  const alerts = [];
+  const coordinator = new PresenceCoordinator();
+  coordinator.settings = normalizeSettings(settings);
+  coordinator.sound = { play: (_volume, level) => alerts.push(level) };
+  coordinator._running = true;
+
+  const tracker = new ByteTrackLite();
+  const faces = new FacePipeline();
+  faces._cropToCanvas = async () => ({});
+  faces.human = {
+    detect: async () => ({ face: faceAt(now) ? [{ box: [10, 10, 50, 50], score: 0.9 }] : [] }),
+  };
+
+  for (let i = 0; i < fps * seconds; i++) {
+    now = 1000 + (i * 1000) / fps;
+    const tracks = tracker.update(personAt(i) ? [PERSON] : []);
+    const found = await faces.detect({ width: 1280, height: 720 }, tracks, { nowMs: now });
+    coordinator.tick(tracks, found.faces);
+  }
+  clock.mock.restore();
+  return alerts;
+}
+
+for (const fps of [1, 2, 5, 30]) {
+  test(`alerts on a visible face within the repeat interval at ${fps} fps`, async () => {
+    const alerts = await play({ fps, seconds: 9, personAt: () => true, faceAt: () => true });
+    assert.deepEqual(alerts, ['face']);
+  });
+}
+
+test('still reports the person when face hits are too rare to qualify', async () => {
+  const settings = { alertMode: 'custom', faceHits: 20 };
+  const alerts = await play({ settings, fps: 5, seconds: 9, personAt: () => true, faceAt: () => true });
+  assert.deepEqual(alerts, ['person']);
+});
+
+test('a flickering person repeats at the interval, not at every flicker', async () => {
+  const flicker = (i) => i % 15 < 10;
+  const alerts = await play({ fps: 30, seconds: 60, personAt: flicker, faceAt: () => false });
+  assert.equal(alerts.length, 6);
+});
+
+test('a flickering person with a visible face does not bounce between levels', async () => {
+  const flicker = (i) => i % 15 < 10;
+  const alerts = await play({ fps: 30, seconds: 60, personAt: flicker, faceAt: () => true });
+  assert.deepEqual(alerts, Array(6).fill('face'));
+});
+
+test('alerts again when someone returns after leaving', async () => {
+  const visit = (i) => i < 30 || i >= 150;
+  const alerts = await play({ fps: 30, seconds: 7, personAt: visit, faceAt: () => false });
+  assert.deepEqual(alerts, ['person', 'person']);
+});
+
+test('volume 0 is silent instead of throwing', () => {
+  const sound = new SoundChannel();
+  let started = 0;
+  const param = {
+    setValueAtTime() {},
+    exponentialRampToValueAtTime(value) {
+      if (value === 0) throw new RangeError('target must not be 0'); // as the Web Audio API does
+    },
+  };
+  sound.unlocked = true;
+  sound.ctx = {
+    currentTime: 0,
+    createOscillator: () => ({ frequency: {}, connect() {}, start: () => { started += 1; }, stop() {} }),
+    createGain: () => ({ gain: param, connect() {} }),
+  };
+
+  sound.play(0, 'face');
+  assert.equal(started, 0);
+  sound.play(0.5, 'face');
+  assert.equal(started, 2);
+});
+
+test('a cleared number field falls back to the default instead of the minimum', () => {
+  const cleared = normalizeSettings({ alertMode: 'custom', minScore: '', minPersonCount: '', repeatIntervalSec: '' });
+  assert.equal(cleared.minScore, 0.35);
+  assert.equal(cleared.minPersonCount, 1);
+  assert.equal(cleared.repeatIntervalSec, 10);
+});
+
+test('minimum confidence cannot go below what the detector reports', () => {
+  assert.equal(normalizeSettings({ alertMode: 'custom', minScore: 0.1 }).minScore, 0.25);
+});

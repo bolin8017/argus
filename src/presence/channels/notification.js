@@ -40,7 +40,6 @@ export function fireNotification(label = '') {
       window.focus();
       n.close();
     };
-    setTimeout(() => n.close(), 1200);
   } catch (err) {
     console.warn('[presence] notification failed:', err);
   }

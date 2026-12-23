@@ -68,6 +68,22 @@ export class AlertLevelState {
   }
 }
 
-export function shouldSuppressPersonAlert(currentLevel, actualLevel, hasRecentFaceSample) {
-  return currentLevel === ALERT_NONE && actualLevel === ALERT_PERSON && hasRecentFaceSample;
+/**
+ * Hold back a new person alert while a face may still qualify, so that someone
+ * facing the camera sounds one alert instead of two. The wait is limited: the
+ * person is reported even if the face never qualifies.
+ *
+ * @param {'none' | 'person' | 'face'} currentLevel
+ * @param {'none' | 'person' | 'face'} actualLevel
+ * @param {boolean} facePending
+ * @param {number} waitedMs time since the person became present
+ * @param {number} maxWaitMs
+ */
+export function shouldSuppressPersonAlert(currentLevel, actualLevel, facePending, waitedMs, maxWaitMs) {
+  return (
+    currentLevel === ALERT_NONE &&
+    actualLevel === ALERT_PERSON &&
+    facePending &&
+    waitedMs < maxWaitMs
+  );
 }

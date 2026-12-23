@@ -2,6 +2,8 @@
  * Presence alert settings — defaults, validation, localStorage persistence.
  */
 
+import { DETECTOR_MIN_SCORE } from '../detector/yolo.js';
+
 export const STORAGE_KEY = 'argus.alertSettings.v1';
 
 export const ALERT_MODE_QUIET = 'quiet';
@@ -11,33 +13,33 @@ export const ALERT_MODE_CUSTOM = 'custom';
 
 export const ALERT_PRESETS = {
   quiet: {
-    consecutiveFrames: 5,
+    enterMs: 500,
     minPersonCount: 1,
     useConfirmedOnly: false,
     minScore: 0.4,
     faceWindowMs: 3000,
     faceHits: 2,
-    leaveFrames: 8,
+    leaveMs: 3000,
     repeatIntervalSec: 30,
   },
   standard: {
-    consecutiveFrames: 2,
+    enterMs: 200,
     minPersonCount: 1,
     useConfirmedOnly: false,
     minScore: 0.35,
     faceWindowMs: 2000,
     faceHits: 2,
-    leaveFrames: 4,
+    leaveMs: 2000,
     repeatIntervalSec: 10,
   },
   sensitive: {
-    consecutiveFrames: 1,
+    enterMs: 0,
     minPersonCount: 1,
     useConfirmedOnly: false,
     minScore: 0.3,
     faceWindowMs: 1500,
     faceHits: 1,
-    leaveFrames: 2,
+    leaveMs: 1000,
     repeatIntervalSec: 5,
   },
 };
@@ -53,12 +55,12 @@ export const ALERT_MODES = [
  * @typedef {object} AlertSettings
  * @property {{ sound: boolean, notification: boolean, visual: boolean }} channels
  * @property {'quiet' | 'standard' | 'sensitive' | 'custom'} alertMode
- * @property {number} consecutiveFrames
+ * @property {number} enterMs how long someone must be seen before they count as present
  * @property {number} minPersonCount
  * @property {number} repeatIntervalSec
  * @property {boolean} useConfirmedOnly
  * @property {number} minScore
- * @property {number | null} leaveFrames
+ * @property {number} leaveMs how long nobody must be seen before the scene counts as empty
  * @property {number} faceWindowMs
  * @property {number} faceHits
  * @property {number} soundVolume
@@ -73,12 +75,12 @@ export const DEFAULTS = {
     visual: true,
   },
   alertMode: ALERT_MODE_STANDARD,
-  consecutiveFrames: STANDARD_PRESET.consecutiveFrames,
+  enterMs: STANDARD_PRESET.enterMs,
   minPersonCount: STANDARD_PRESET.minPersonCount,
   repeatIntervalSec: STANDARD_PRESET.repeatIntervalSec,
   useConfirmedOnly: STANDARD_PRESET.useConfirmedOnly,
   minScore: STANDARD_PRESET.minScore,
-  leaveFrames: STANDARD_PRESET.leaveFrames,
+  leaveMs: STANDARD_PRESET.leaveMs,
   faceWindowMs: STANDARD_PRESET.faceWindowMs,
   faceHits: STANDARD_PRESET.faceHits,
   soundVolume: 0.7,
@@ -125,12 +127,12 @@ export function normalizeSettings(raw) {
       visual: bool(ch.visual, DEFAULTS.channels.visual),
     },
     alertMode: baseMode,
-    consecutiveFrames: clampInt(r.consecutiveFrames, 1, 30, preset.consecutiveFrames),
+    enterMs: clampInt(r.enterMs, 0, 5000, preset.enterMs),
     minPersonCount: clampInt(r.minPersonCount, 1, 20, preset.minPersonCount),
     repeatIntervalSec: clampInt(r.repeatIntervalSec, 0, 300, preset.repeatIntervalSec),
     useConfirmedOnly: bool(r.useConfirmedOnly, preset.useConfirmedOnly),
-    minScore: clampFloat(r.minScore, 0, 1, preset.minScore),
-    leaveFrames: normalizeLeaveFrames(r.leaveFrames, preset.leaveFrames, baseMode === ALERT_MODE_CUSTOM),
+    minScore: clampFloat(r.minScore, DETECTOR_MIN_SCORE, 1, preset.minScore),
+    leaveMs: clampInt(r.leaveMs, 250, 30_000, preset.leaveMs),
     faceWindowMs: clampInt(r.faceWindowMs, 250, 10_000, preset.faceWindowMs),
     faceHits: clampInt(r.faceHits, 1, 20, preset.faceHits),
     soundVolume: clampFloat(r.soundVolume, 0, 1, DEFAULTS.soundVolume),
@@ -143,23 +145,16 @@ export function normalizeSettings(raw) {
   return normalized;
 }
 
-/** @returns {number} */
-export function effectiveLeaveFrames(settings) {
-  return settings.leaveFrames ?? settings.consecutiveFrames;
-}
-
 function bool(v, fallback) {
   return typeof v === 'boolean' ? v : fallback;
 }
 
 function clampInt(v, min, max, fallback) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(n)));
+  return Math.round(clampFloat(v, min, max, fallback));
 }
 
 function clampFloat(v, min, max, fallback) {
-  const n = Number(v);
+  const n = v == null || v === '' ? NaN : Number(v);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
 }
@@ -168,20 +163,14 @@ function isPresetMode(mode) {
   return mode === ALERT_MODE_QUIET || mode === ALERT_MODE_STANDARD || mode === ALERT_MODE_SENSITIVE;
 }
 
-function normalizeLeaveFrames(raw, fallback, preserveEmpty = false) {
-  if (preserveEmpty && (raw == null || raw === '')) return null;
-  if (raw == null || raw === '') return fallback;
-  return clampInt(raw, 1, 60, fallback);
-}
-
 function hasAdvancedOverride(raw, preset, normalized) {
   const keys = [
-    'consecutiveFrames',
+    'enterMs',
     'minPersonCount',
     'repeatIntervalSec',
     'useConfirmedOnly',
     'minScore',
-    'leaveFrames',
+    'leaveMs',
     'faceWindowMs',
     'faceHits',
   ];

@@ -41,6 +41,16 @@ The alert coordinator emits one highest-priority state per tick:
 
 Face alerts use fresh detector samples, not cached boxes, so throttled face detection does not keep a stale face state alive forever.
 
+All alert timing is in milliseconds, never in frames, so a preset behaves the same at 2 and at 30 frames per second:
+
+| Preset | Seen before present | Unseen before gone | Face window / hits | Repeat |
+|--------|--------------------:|-------------------:|-------------------:|-------:|
+| `安靜` | 500 ms | 3000 ms | 3000 ms / 2 | 30 s |
+| `標準` | 200 ms | 2000 ms | 2000 ms / 2 | 10 s |
+| `敏感` | 0 ms | 1000 ms | 1500 ms / 1 | 5 s |
+
+Two rules keep one visit from sounding many alerts. The face level needs the listed hits to start but lasts until its window holds none. A person alert waits for a pending face for at most one face window, then sounds anyway.
+
 ## Runtime Assets
 
 Argus avoids CDN runtime dependencies in production.

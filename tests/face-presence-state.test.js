@@ -32,14 +32,24 @@ test('ignores cached face boxes', () => {
   assert.equal(result.present, false);
 });
 
-test('reports recent fresh samples before the face threshold is met', () => {
+test('reports a pending face until the threshold is met or the sample expires', () => {
+  const state = new FacePresenceState();
+  const qualifying = new Set([7]);
+
+  assert.equal(state.tick([{ trackId: 7, fresh: true }], qualifying, settings, 1000).pending, true);
+  assert.equal(state.tick([], qualifying, settings, 1300).pending, true);
+  assert.equal(state.tick([], qualifying, settings, 4001).pending, false);
+});
+
+test('keeps the face level until the window holds no sample', () => {
   const state = new FacePresenceState();
   const qualifying = new Set([7]);
 
   state.tick([{ trackId: 7, fresh: true }], qualifying, settings, 1000);
+  state.tick([{ trackId: 7, fresh: true }], qualifying, settings, 1500);
 
-  assert.equal(state.hasRecentSamples(qualifying, settings, 1300), true);
-  assert.equal(state.hasRecentSamples(qualifying, settings, 4001), false);
+  assert.equal(state.tick([], qualifying, settings, 3400).present, true);
+  assert.equal(state.tick([], qualifying, settings, 3501).present, false);
 });
 
 test('counts at most one fresh sample per track per tick', () => {
@@ -100,7 +110,7 @@ test('does not qualify face alerts until the person count threshold is met', () 
   state.tick(faces, qualifying, settings, 1000, false);
   const belowThreshold = state.tick(faces, qualifying, settings, 1600, false);
   assert.equal(belowThreshold.present, false);
-  assert.equal(state.hasRecentSamples(qualifying, settings, 1600, false), false);
+  assert.equal(belowThreshold.pending, false);
 
   assert.equal(state.tick(faces, qualifying, settings, 2000, true).present, false);
   assert.equal(state.tick(faces, qualifying, settings, 2600, true).present, true);
