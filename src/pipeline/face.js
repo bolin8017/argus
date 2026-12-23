@@ -19,6 +19,8 @@
  * @property {boolean} fresh true when produced by a detector run in this frame
  */
 
+import { readSourceSize } from '../detector/yolo.js';
+
 /** Time between face detector runs on the same track. */
 const FACE_PERIOD_MS = 500;
 
@@ -106,14 +108,7 @@ export class FacePipeline {
   async detect(source, tracks, ctx = {}) {
     const nowMs = ctx.nowMs ?? performance.now();
 
-    const vw =
-      /** @type {any} */ (source).videoWidth ??
-      /** @type {any} */ (source).width ??
-      0;
-    const vh =
-      /** @type {any} */ (source).videoHeight ??
-      /** @type {any} */ (source).height ??
-      0;
+    const { srcW: vw, srcH: vh } = readSourceSize(source);
 
     /** @type {Face[]} */
     const out = [];

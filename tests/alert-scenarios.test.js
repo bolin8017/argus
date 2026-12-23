@@ -101,3 +101,18 @@ test('a cleared number field falls back to the default instead of the minimum', 
 test('minimum confidence cannot go below what the detector reports', () => {
   assert.equal(normalizeSettings({ alertMode: 'custom', minScore: 0.1 }).minScore, 0.25);
 });
+
+test('reports a detection failure once through the enabled channels', () => {
+  const coordinator = new PresenceCoordinator();
+  const played = [];
+  const shown = [];
+  coordinator.settings = normalizeSettings({ alertMode: 'standard' });
+  coordinator.sound = { play: (_volume, level) => played.push(level) };
+  coordinator.visual = { setState: (level) => shown.push(level), clear() {} };
+
+  coordinator.stop();
+  coordinator.reportFailure();
+
+  assert.deepEqual(played, ['failed']);
+  assert.deepEqual(shown, ['failed']);
+});
