@@ -13,12 +13,20 @@ before(async () => {
 
 after(() => server?.stop());
 
+const setCoverUrl = (page, address) =>
+  page.$eval('#alert-cover-url', (el, value) => {
+    el.value = value;
+    el.dispatchEvent(new Event('change'));
+  }, address);
+
 const notesOf = async (browser) => (await browser.pages()).filter((p) => p.url().endsWith('/notes/'));
 
 test('notes cover the browser once per visit', async () => {
   const browser = await launchChrome(WEBCAM);
   try {
     const { page, errors } = await openApp(browser, server.url);
+    assert.equal(await page.$eval('#alert-cover-url', (el) => el.value), 'https://www.google.com/');
+    await setCoverUrl(page, ''); // the notes
     await click(page, '#alert-ch-cover');
     assert.equal(await page.$eval('#alert-cover-hint', (el) => el.textContent), '');
     for (const preview of await notesOf(browser)) await preview.close();
@@ -53,10 +61,7 @@ test('a page of another site can cover the browser instead', async () => {
     const { page, errors } = await openApp(browser, server.url);
     const work = `http://127.0.0.1:${site.address().port}/`;
     const workPages = async () => (await browser.pages()).filter((p) => p.url() === work);
-    await page.$eval('#alert-cover-url', (el, url) => {
-      el.value = url;
-      el.dispatchEvent(new Event('change'));
-    }, work);
+    await setCoverUrl(page, work);
     const rejects = await page.$eval('#alert-cover-url', (el) => {
       const { value } = el;
       const type = (text) => {
@@ -91,6 +96,7 @@ test('says how to allow the cover when Chrome blocks it, and alerts as usual', a
   const browser = await launchChrome(WEBCAM, { blockPopups: true });
   try {
     const { page } = await openApp(browser, server.url);
+    await setCoverUrl(page, ''); // tests stay off the network
     await page.$eval('#cover-item', (el) => { el.open = true; });
     await page.click('#alert-ch-cover'); // a real click opens one window, not two
     await waitForUi(page, () => document.getElementById('alert-cover-hint').textContent.includes('一律允許'), 5000);
