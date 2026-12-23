@@ -64,6 +64,17 @@ Amber means people. Red is left out, because Chrome puts a red icon on every tab
 - The window stays open when detection ends on its own, so that it can say so. Stopping closes it.
 - Chrome sets the smallest size, 240 by 52 CSS pixels plus its own title bar, and picks the corner.
 
+The button in the window follows the state. `知道了` keeps the rest of a visit calm: no repeats and no color until the visitor leaves.
+
+### Covering the browser
+
+With the `cover` channel on, `src/presence/channels/cover.js` opens `/notes/` in a pop-up window as large as the screen, once per visit.
+
+- A hidden page may open a window without a click only after the user allows pop-ups for the site. It can never bring an existing tab or window to the front, so notes that lost the focus are closed and opened again.
+- A page cannot tell whether another program hides its window: Chrome reports the notes as focused either way. The first alert therefore always goes out, and only the repeats are dropped.
+- While the notes are up, the corner window shows the color but no words about the visitor, who may be reading along.
+- The notes stay until the user closes them. The visitor may only have stepped out of the camera's view.
+
 People are marked by box only. The face box is drawn on `tests/face.html`, not in the app, where the label says whether a face is visible.
 
 ## Alert Model
@@ -109,6 +120,7 @@ Argus avoids CDN runtime dependencies in production.
 ```text
 argus/
   index.html              # Main UI
+  notes/                  # The page that covers the browser
   server.mjs              # Local static server with isolation headers
   public/_headers         # Cloudflare Pages COOP/COEP/CORP headers
   wrangler.toml           # Pages output directory and project name

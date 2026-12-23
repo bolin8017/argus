@@ -15,6 +15,7 @@ import {
   shouldSuppressPersonAlert,
 } from './alert-level.js';
 import { SoundChannel } from './channels/sound.js';
+import { CoverChannel } from './channels/cover.js';
 import {
   fireNotification,
   getNotificationPermission,
@@ -28,6 +29,8 @@ const PERMISSION_HINTS = {
   denied: '瀏覽器擋住了通知。點網址列左邊的圖示，把通知改成允許，再重新整理。',
   unsupported: '這個瀏覽器不支援系統通知，請改用提示音或變色。',
 };
+const COVER_BLOCKED_HINT =
+  'Chrome 擋住了自動跳出的視窗。點網址列右邊「已封鎖彈出式視窗」的圖示，選「一律允許」，再按「試試看」。';
 /** How long a rehearsed alert stays on screen. */
 const TRY_MS = 3000;
 
@@ -39,11 +42,22 @@ export class PresenceCoordinator {
     this.faceState = new FacePresenceState();
     this.alertState = new AlertLevelState();
     this.sound = new SoundChannel();
+    this.cover = new CoverChannel();
     this.visual = visual;
     this._tryTimer = 0;
     /** What is really there, whatever is on screen. */ this._level = ALERT_NONE;
+    /** How this visit is kept calm, until the visitor leaves. */ this._hush = '';
+    this._coverTried = false;
+    this._alerted = false;
     this._running = false;
     this._uiBound = false;
+    if (visual) {
+      visual.onAcknowledge = () => this.acknowledge();
+      visual.onUncover = () => {
+        this.cover.close();
+        this._show(this._level);
+      };
+    }
   }
 
   /** Bind alert settings panel; safe to call once on load. */
@@ -56,6 +70,9 @@ export class PresenceCoordinator {
     const chSound = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-sound'));
     const chNotif = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-notification'));
     const chVisual = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-visual'));
+    const chCover = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-cover'));
+    const coverLevel = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-cover-level'));
+    const coverExtras = document.getElementById('alert-cover-extras');
     const ignoreSelf = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ignore-self'));
     const modes = /** @type {NodeListOf<HTMLInputElement>} */ (panel.querySelectorAll('[name="alert-mode"]'));
     const customMode = document.getElementById('alert-mode-custom');
@@ -82,6 +99,9 @@ export class PresenceCoordinator {
       if (chSound) chSound.checked = s.channels.sound;
       if (chNotif) chNotif.checked = s.channels.notification;
       if (chVisual) chVisual.checked = s.channels.visual;
+      if (chCover) chCover.checked = s.channels.cover;
+      if (coverLevel) coverLevel.value = s.coverLevel;
+      if (coverExtras) coverExtras.hidden = !s.channels.cover;
       if (ignoreSelf) ignoreSelf.checked = s.ignoreSelf;
       for (const radio of modes) radio.checked = radio.value === s.alertMode;
       if (customMode) customMode.hidden = s.alertMode !== ALERT_MODE_CUSTOM;
@@ -117,6 +137,12 @@ export class PresenceCoordinator {
     chVisual?.addEventListener('change', () => {
       persist({ channels: { ...this.settings.channels, visual: chVisual.checked } });
     });
+    chCover?.addEventListener('change', () => {
+      persist({ channels: { ...this.settings.channels, cover: chCover.checked } });
+      if (chCover.checked) this._probeCover();
+    });
+    coverLevel?.addEventListener('change', () => persist({ coverLevel: coverLevel.value }));
+    document.getElementById('alert-cover-try')?.addEventListener('click', () => this._probeCover());
     ignoreSelf?.addEventListener('change', () => {
       persist({ ignoreSelf: ignoreSelf.checked });
       if (!this._running) this._clearVisual();
@@ -168,6 +194,15 @@ export class PresenceCoordinator {
     if (hint) hint.textContent = PERMISSION_HINTS[getNotificationPermission()];
   }
 
+  _probeCover() {
+    this._showCoverHint(!this.cover.probe());
+  }
+
+  _showCoverHint(blocked) {
+    const hint = document.getElementById('alert-cover-hint');
+    if (hint) hint.textContent = blocked ? COVER_BLOCKED_HINT : '';
+  }
+
   /** Call directly from the Start click, so audio and notifications can be unlocked. */
   async onSessionStart() {
     this._running = true;
@@ -216,15 +251,46 @@ export class PresenceCoordinator {
     )
       ? ALERT_NONE
       : actualLevel;
+    this._level = actualLevel;
+    if (actualLevel === ALERT_NONE) {
+      this._hush = '';
+      this._coverTried = false;
+      this._alerted = false;
+    } else if (this._shouldCover(actualLevel)) this._coverBrowser();
+    // Closing the notes while the visitor is still there means the user has seen them.
+    if (this._hush === 'covered' && !this.cover.isOpen) this._hush = 'quiet';
     const alertResult = this.alertState.tick(firingLevel, this.settings, nowMs);
+    // The first alert always goes out: another program may hide the notes, and Chrome cannot tell.
+    const alerting = alertResult.fire && (this._hush === '' || (this._hush === 'covered' && !this._alerted));
+    if (alerting) this._alerted = true;
 
     // A real alert takes over from one being tried.
-    if (alertResult.fire) this._endTry();
-    this._level = actualLevel;
+    if (alerting) this._endTry();
     if (!this._tryTimer) this._show(actualLevel);
 
-    if (alertResult.fire) this._fireChannels(alertResult.level, this._label(alertResult.level));
+    if (alerting) this._fireChannels(alertResult.level, this._label(alertResult.level));
     return { level: actualLevel, label: this._label(actualLevel), counted, selfId: self?.id ?? null };
+  }
+
+  /** The user has seen the visitor: stay calm until they leave. */
+  acknowledge() {
+    if (this._level === ALERT_NONE) return;
+    this._hush = 'quiet';
+    this._show(this._level);
+  }
+
+  /** Once per visit, because the user may have gone back to their own screen on purpose. */
+  _shouldCover(level) {
+    const { channels, coverLevel } = this.settings;
+    if (!channels.cover || this._hush || this._coverTried) return false;
+    return level === ALERT_FACE || coverLevel === ALERT_PERSON;
+  }
+
+  _coverBrowser() {
+    this._coverTried = true;
+    const covered = this.cover.open();
+    this._showCoverHint(!covered);
+    if (covered) this._hush = 'covered';
   }
 
   _label(level) {
@@ -232,12 +298,20 @@ export class PresenceCoordinator {
   }
 
   _show(level, opts = {}) {
-    this.visual.setState(level, this._label(level), { colored: this.settings.channels.visual, ...opts });
+    this.visual.setState(level, this._label(level), {
+      colored: this.settings.channels.visual,
+      hush: this._hush,
+      coverOpen: this.cover.isOpen,
+      ...opts,
+    });
   }
 
   _clearVisual() {
     this._endTry();
     this._level = ALERT_NONE;
+    this._hush = '';
+    this._coverTried = false;
+    this._alerted = false;
     this._show(ALERT_NONE);
   }
 

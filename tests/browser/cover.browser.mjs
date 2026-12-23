@@ -1,0 +1,63 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { click, launchChrome, openApp, readCorner, sleep, startDetecting, startServer, waitForUi } from './harness.mjs';
+
+const WEBCAM = 'webcam-user-and-visitor.mjpeg';
+let server;
+
+before(async () => {
+  server = await startServer();
+});
+
+after(() => server?.stop());
+
+const notesOf = async (browser) => (await browser.pages()).filter((p) => p.url().endsWith('/notes/'));
+
+test('notes cover the browser once per visit', async () => {
+  const browser = await launchChrome(WEBCAM);
+  try {
+    const { page, errors } = await openApp(browser, server.url);
+    await click(page, '#alert-ch-cover');
+    assert.equal(await page.$eval('#alert-cover-hint', (el) => el.textContent), '');
+    for (const preview of await notesOf(browser)) await preview.close();
+
+    await startDetecting(page);
+    await page.click('#corner-open');
+    await waitForUi(page, () => {
+      const body = window.documentPictureInPicture.window?.document.body;
+      return body?.dataset.tone === 'face' && body.textContent.includes('Argus');
+    });
+    const [notes, ...more] = await notesOf(browser);
+    assert.equal(more.length, 0);
+    assert.deepEqual(await readCorner(page), { tone: 'face', text: 'Argus', button: '' });
+
+    await notes.type('#notes', '會議記錄');
+    await notes.close(); // back to the user's own screen, with the visitor still there
+    await waitForUi(page, () => window.documentPictureInPicture.window.document.body.textContent.includes('這次先不提醒'), 5000);
+    await sleep(1500);
+    assert.equal((await notesOf(browser)).length, 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('argus.notes.v1')), '會議記錄');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('says how to allow the cover when Chrome blocks it, and alerts as usual', async () => {
+  const browser = await launchChrome(WEBCAM, { blockPopups: true });
+  try {
+    const { page } = await openApp(browser, server.url);
+    await page.$eval('.fold', (el) => { el.open = true; });
+    await page.click('#alert-ch-cover'); // a real click opens one window, not two
+    await waitForUi(page, () => document.getElementById('alert-cover-hint').textContent.includes('一律允許'), 5000);
+
+    // Every question Puppeteer asks the page counts as a click, which would let the window through.
+    await page.evaluate(() => { window.open = () => null; });
+    await startDetecting(page);
+    await waitForUi(page, () => document.documentElement.dataset.tone === 'face', 10_000);
+    assert.equal((await notesOf(browser)).length, 0);
+  } finally {
+    await browser.close();
+  }
+});
