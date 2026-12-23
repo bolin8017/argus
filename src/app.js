@@ -22,6 +22,8 @@ import { SessionLog } from './presence/session-log.js';
 import {
   bindVideoPreviewToggle,
   isVideoPreviewVisible,
+  loadUiSettings,
+  saveUiSettings,
   setSettingsGetter,
 } from './ui/display-settings.js';
 
@@ -37,6 +39,7 @@ const els = {
   startBtn: /** @type {HTMLButtonElement} */ (document.getElementById('start')),
   stopBtn: /** @type {HTMLButtonElement} */ (document.getElementById('stop')),
   startNote: document.getElementById('start-note'),
+  autoStart: /** @type {HTMLInputElement} */ (document.getElementById('auto-start')),
   cornerBtn: /** @type {HTMLButtonElement} */ (document.getElementById('corner-open')),
   previewBtn: /** @type {HTMLButtonElement} */ (document.getElementById('ui-show-video')),
   stage: /** @type {HTMLElement} */ (document.querySelector('.stage')),
@@ -104,6 +107,11 @@ async function start() {
     return;
   }
 
+  // Without a click, Chrome allows sound only once the camera is on.
+  void presence.sound.unlock();
+  // Now, not when the models are ready: the user may be on another page by then.
+  const cornerFollows = view.corner.follow();
+
   const [track] = state.stream.getVideoTracks();
   try {
     els.video.srcObject = state.stream;
@@ -140,7 +148,7 @@ async function start() {
   showButton(els.stopBtn);
   els.previewBtn.hidden = false;
   els.cornerBtn.hidden = !view.corner.supported;
-  view.setPhase('watching', { detail: awayAdvice(view.corner.follow()) });
+  view.setPhase('watching', { detail: awayAdvice(cornerFollows) });
   engine.start(els.video, track);
   showPause();
   startHudTicker();
@@ -249,9 +257,11 @@ function startHudTicker() {
   }, 250);
 }
 
-els.startBtn?.addEventListener('click', () => {
+function startNow() {
   start().catch((err) => console.error('[app] start crashed:', err));
-});
+}
+
+els.startBtn?.addEventListener('click', startNow);
 els.stopBtn?.addEventListener('click', () => {
   endSession();
   view.corner.close();
@@ -271,3 +281,7 @@ document.addEventListener('visibilitychange', showPause);
 window.addEventListener('unhandledrejection', (e) => {
   els.hud.error.textContent = String(e.reason?.message ?? e.reason);
 });
+
+els.autoStart.checked = loadUiSettings().autoStart;
+els.autoStart.addEventListener('change', () => saveUiSettings({ autoStart: els.autoStart.checked }));
+if (els.autoStart.checked) startNow();

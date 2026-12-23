@@ -4,10 +4,11 @@
 
 const STORAGE_KEY = 'argus.uiSettings.v1';
 
-/** @typedef {{ showVideoPreview: boolean }} UiSettings */
+/** @typedef {{ showVideoPreview: boolean, autoStart: boolean }} UiSettings */
 
 export const DEFAULTS = {
   showVideoPreview: false,
+  autoStart: false,
 };
 
 /**
@@ -23,6 +24,7 @@ export function loadUiSettings() {
         typeof parsed.showVideoPreview === 'boolean'
           ? parsed.showVideoPreview
           : DEFAULTS.showVideoPreview,
+      autoStart: typeof parsed.autoStart === 'boolean' ? parsed.autoStart : DEFAULTS.autoStart,
     };
   } catch {
     return { ...DEFAULTS };
