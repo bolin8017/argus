@@ -1,6 +1,6 @@
 # models/
 
-Phase 1 detector weights. Not committed to git (see `.gitignore`).
+Detector weights. The Phase 1 files are not committed to git (see `.gitignore`).
 
 ## Quick start
 
@@ -42,18 +42,19 @@ If your re-export doesn't match this hash, that's expected (export is not
 bit-reproducible across torch versions). The hash check only applies to the
 binary we mirror from Hugging Face.
 
-## Phase 2 (Human / BlazeFace)
+## Phase 2 (YuNet)
 
-Face weights and the Human browser bundle are **not committed** (see `.gitignore`). After `npm install`, `postinstall` runs `vendor:human`, which copies:
+`yunet/face_detection_yunet_2026may.onnx` is committed: 0.2 MB, **MIT** ([`yunet/LICENSE`](yunet/LICENSE)).
 
-- `vendor/human/human.esm.js` — vendored `@vladmandic/human` ESM build  
-- `models/human/blazeface.json` + `blazeface.bin` — detector only  
-- `vendor/human/tfjs-wasm/*` — TensorFlow.js WASM binaries for `backend: 'wasm'`
+- Source: [OpenCV Zoo at 26cc381](https://github.com/opencv/opencv_zoo/tree/26cc381e4d2594bb9f47a26eb8fd96c94a13660d/models/face_detection_yunet)
+- SHA-256: `ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0`
+- Input: 1×3×H×W, blue-green-red from 0 to 255, H and W in steps of 32. The 2023 files take 640×640 only.
 
-Re-run manually if needed:
+It replaced BlazeFace, which called most people without a visible face a face at the score Argus used. On COCO val2017 people at least 144 px high in a 640×360 frame:
 
-```bash
-npm run vendor:human
-```
+| | Faces found (210 people) | Faces claimed on people without one (98) | Time per person |
+|---|---:|---:|---:|
+| BlazeFace, score 0.2 | 99.5% | 93.9% | 35 ms |
+| YuNet, score 0.75 | 92.4% | 9.2% | 13 ms |
 
-BlazeFace assets ship under the **MIT** license of the Human project; see upstream for details.
+One WASM thread in Chrome. The people without a visible face have no nose or eye points in the COCO labels; some of their boxes do hold somebody else's face.

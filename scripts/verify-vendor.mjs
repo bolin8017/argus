@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Assert vendored ORT / Human / TFJS wasm and default YOLO weights exist.
+ * Assert that the vendored ORT files and both models exist.
  * Used locally and in CI so checks stay in one place (see docs/UPGRADING.md).
  * Optional argument: subdirectory under repo root (e.g. `dist` for Cloudflare Pages).
  */
@@ -17,11 +17,8 @@ const ROOT = REL_BASE ? resolve(REPO_ROOT, REL_BASE) : REPO_ROOT;
 const REQUIRED = [
   'vendor/ort/ort.webgpu.bundle.min.mjs',
   'vendor/ort/ort-wasm-simd-threaded.asyncify.wasm',
-  'vendor/human/human.esm.js',
-  'vendor/human/tfjs-wasm/tfjs-backend-wasm.wasm',
-  'models/human/blazeface.json',
-  'models/human/blazeface.bin',
   'models/yolo11n.onnx',
+  'models/yunet/face_detection_yunet_2026may.onnx',
 ];
 
 async function main() {
@@ -39,7 +36,7 @@ async function main() {
   if (missing.length) {
     console.error('[verify-vendor] missing or invalid paths:\n  - ' + missing.join('\n  - '));
     console.error(
-      '\nHint: npm ci && npm run vendor:ort && npm run vendor:human && npm run model:fetch && npm run build\n' +
+      '\nHint: npm ci && npm run vendor:ort && npm run model:fetch && npm run build\n' +
         '       (for dist/: npm run build && npm run verify:pages)',
     );
     process.exit(1);

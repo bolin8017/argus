@@ -17,19 +17,16 @@
     "test": "node --test tests/*.test.js",
     "test:browser": "node --test --test-concurrency=1 tests/browser/*.browser.mjs",
     "vendor:ort": "node scripts/vendor-ort.mjs",
-    "vendor:human": "node scripts/vendor-human.mjs",
     "verify:vendor": "node scripts/verify-vendor.mjs",
     "verify:pages": "node scripts/verify-vendor.mjs dist",
     "build": "npm run model:fetch && node scripts/build-pages.mjs",
     "model:fetch": "node scripts/fetch-model.mjs",
-    "postinstall": "node scripts/vendor-ort.mjs && node scripts/vendor-human.mjs"
+    "postinstall": "node scripts/vendor-ort.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
-    "@vladmandic/human": "^3.3.6",
     "onnxruntime-web": "^1.26.0"
   },
   "devDependencies": {

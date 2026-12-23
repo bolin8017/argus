@@ -15,7 +15,7 @@ webcam frame
        IoU matching
        EMA-smoothed boxes
   -> FacePipeline
-       Human / BlazeFace
+       YuNet on ONNX Runtime Web, always WASM
        runs inside person ROIs
        throttles detection per track
   -> back on the page
@@ -120,11 +120,9 @@ Argus avoids CDN runtime dependencies in production.
 |-------|----------|--------|
 | YOLO11n ONNX weights | `models/` | Downloaded by `npm run model:fetch` |
 | ONNX Runtime Web bundle | `vendor/ort/` | Copied from `onnxruntime-web` |
-| Human ESM bundle | `vendor/human/` | Copied from `@vladmandic/human` |
-| BlazeFace model | `models/human/` | Copied from `@vladmandic/human` |
-| TFJS WASM backend | `vendor/human/tfjs-wasm/` | Copied from TensorFlow.js dependencies |
+| YuNet ONNX weights | `models/yunet/` | Committed: 0.2 MB, from [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/26cc381e4d2594bb9f47a26eb8fd96c94a13660d/models/face_detection_yunet) |
 
-`postinstall` runs `vendor:ort` and `vendor:human`, so `npm install` or `npm ci` recreates the vendored runtime tree.
+`postinstall` runs `vendor:ort`, so `npm install` or `npm ci` recreates the vendored runtime tree.
 
 ## Repository Layout
 
@@ -146,7 +144,6 @@ argus/
   scripts/
     fetch-model.mjs       # Download and verify YOLO weights
     vendor-ort.mjs        # Stage ONNX Runtime Web files
-    vendor-human.mjs      # Stage Human, BlazeFace, and TFJS WASM files
     verify-vendor.mjs     # Verify required runtime/model files
     build-pages.mjs       # Assemble dist/ for Pages
   tests/
@@ -155,7 +152,7 @@ argus/
     fixtures/             # Fake webcam clip
     yolo.html             # Manual YOLO smoke page
     face.html             # Manual person-to-face smoke page
-  models/                 # Large model files, gitignored
+  models/                 # YOLO weights, gitignored, and the small YuNet model
   vendor/                 # Vendored runtime files, gitignored
 ```
 
@@ -168,7 +165,6 @@ argus/
 | `npm run test:browser` | Run the app in Chrome with a fake webcam. |
 | `npm run model:fetch` | Download and verify the default YOLO ONNX model. |
 | `npm run vendor:ort` | Copy ONNX Runtime Web files into `vendor/ort/`. |
-| `npm run vendor:human` | Copy Human, BlazeFace, and TFJS WASM files. |
 | `npm run verify:vendor` | Verify local `models/` and `vendor/` assets. |
 | `npm run build` | Fetch model assets and assemble `dist/`. |
 | `npm run verify:pages` | Verify the production-shaped `dist/` bundle. |
@@ -202,6 +198,6 @@ When `CF_PAGES_ENABLE` is true on a `main` push, the workflow uploads `dist/` an
 |-----------|---------|-------|
 | Argus source code | MIT | See [`LICENSE`](../LICENSE). |
 | Default YOLO11n ONNX weights | AGPL-3.0 | See [`models/README.md`](../models/README.md). |
-| `@vladmandic/human` | MIT | BlazeFace assets are staged from the npm package. |
+| YuNet weights | MIT | See [`models/yunet/LICENSE`](../models/yunet/LICENSE). |
 | `onnxruntime-web` | MIT | Browser runtime files are vendored locally. |
-| TensorFlow.js WASM backend | Apache-2.0 | Vendored alongside Human. |
+

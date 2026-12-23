@@ -14,12 +14,6 @@ updates:
     commit-message:
       prefix: chore
       include: scope
-    groups:
-      browser-runtimes:
-        patterns:
-          - "onnxruntime-web"
-          - "@vladmandic/human"
-          - "@tensorflow/tfjs-backend-wasm"
 
   - package-ecosystem: github-actions
     directory: /

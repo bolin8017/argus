@@ -26,10 +26,8 @@ async function play({ settings = {}, fps, seconds, peopleAt, personAt, faceAt })
   const tracker = new ByteTrackLite();
   const faces = new FacePipeline();
   let people = [];
-  faces._cropToCanvas = async (_source, left) => people.find((p) => p.x1 === left);
-  faces.human = {
-    detect: async (person) => ({ face: person.face() ? [{ box: [10, 10, 50, 50], score: 0.9 }] : [] }),
-  };
+  faces._look = async (_source, left) =>
+    people.find((p) => p.x1 === left).face() ? { x1: 110, y1: 10, x2: 160, y2: 60, score: 0.9 } : null;
 
   for (let i = 0; i < fps * seconds; i++) {
     now = 1000 + (i * 1000) / fps;

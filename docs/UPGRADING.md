@@ -6,8 +6,9 @@ This project vendors browser runtimes under `vendor/` and downloads YOLO weights
 
 | Track | Source | Locked by |
 |-------|--------|-----------|
-| onnxruntime-web, Human, TFJS WASM | npm | `package.json` + `package-lock.json` → `postinstall` copies into `vendor/` |
+| onnxruntime-web | npm | `package.json` + `package-lock.json` → `postinstall` copies into `vendor/` |
 | Default YOLO11n ONNX | Hugging Face (`webnn/yolo11n`), or our live site when that fails | `scripts/fetch-model.mjs` (URL, size, SHA-256) — **not** npm |
+| YuNet ONNX | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), checked by hand | The file in `models/yunet/` |
 
 [Dependabot](https://docs.github.com/en/code-security/dependabot) opens PRs for npm and GitHub Actions updates on a schedule defined in `.github/dependabot.yml`. If no PRs appear after merging that file, enable **Dependabot version updates** under the repository **Settings → Code security and analysis** (organization policy can also gate this).
 
@@ -57,7 +58,6 @@ To re-stage vendors without a full reinstall:
 
 ```bash
 npm run vendor:ort
-npm run vendor:human
 ```
 
 ## CI

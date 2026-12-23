@@ -35,7 +35,7 @@
  * @property {number} age        // total frames since first seen
  * @property {boolean} confirmed // hits >= minHits
  * @property {number} [lastFaceMs]  // when the face detector last ran on this track
- * @property {import('../pipeline/face.js').Face[] | null} [lastFaces] // cached faces for throttled frames
+ * @property {object | null} [lastFace] // what it found then, for the frames in between
  */
 
 /**
@@ -151,7 +151,7 @@ export class ByteTrackLite {
       age: 1,
       confirmed: this.opts.minHits <= 1,
       lastFaceMs: -Infinity,
-      lastFaces: null,
+      lastFace: null,
     };
   }
 }
