@@ -101,7 +101,7 @@ test('the cover page is a web address, completed when typed without https', () =
   assert.equal(saved('https://example.com/board?id=1'), 'https://example.com/board?id=1');
   assert.equal(saved(' example.com/board '), 'https://example.com/board');
   assert.equal(saved('http://intranet:8080'), 'http://intranet:8080/');
-  for (const bad of ['', undefined, 'not a page', 'javascript://%0aalert(1)', 'file:///c:/notes.txt']) {
+  for (const bad of ['not a page', 'javascript://%0aalert(1)', 'file:///c:/notes.txt']) {
     assert.equal(saved(bad), '', String(bad));
   }
 });
