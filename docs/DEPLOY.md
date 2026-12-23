@@ -24,7 +24,7 @@ Optional but recommended for reproducible installs:
 |--------|--------|
 | **Install command** | `npm ci` |
 
-Cloudflare runs the install command, then the build command. `postinstall` vendors ORT + Human; `npm run build` downloads the default YOLO ONNX and copies `index.html`, `src/`, `tests/`, `vendor/`, `models/`, and `public/_headers` into `dist/`.
+Cloudflare runs the install command, then the build command. `postinstall` vendors ORT + Human; `npm run build` downloads the default YOLO ONNX and copies `index.html`, `src/`, the `tests/*.html` pages, `vendor/`, `models/`, and `public/_headers` into `dist/`.
 
 ## HTTP headers
 
