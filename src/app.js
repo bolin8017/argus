@@ -154,14 +154,15 @@ function onResult({ tracks, faces, detectMs, faceMs }) {
   ema.faceMs.push(faceMs);
   state.lastTracks = tracks;
 
+  let selfId = null;
   try {
-    presence.tick(tracks, faces);
+    ({ selfId } = presence.tick(tracks, faces));
   } catch (err) {
     fail(`alerting failed: ${err.message ?? err}`);
     return;
   }
 
-  if (isVideoPreviewVisible()) state.overlay?.drawTracks(tracks, faces);
+  if (isVideoPreviewVisible()) state.overlay?.drawTracks(tracks, faces, selfId);
   else state.overlay?.clear();
 }
 

@@ -7,3 +7,6 @@
 one person with a visible face: NASA's portrait of astronaut Eileen Collins, scaled onto a gray
 background. NASA released the photo into the public domain; it was taken from
 [scikit-image](https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/data/astronaut.png).
+
+`webcam-user-and-visitor.mjpeg` is made from the same photo: a large copy as the user in front of the
+camera, and a small mirrored copy as a visitor behind them.

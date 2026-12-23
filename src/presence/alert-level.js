@@ -12,6 +12,13 @@ export const ALERT_LABELS = {
   [ALERT_FACE]: '偵測到臉',
 };
 
+/** Labels while the user is left out: everything is about other people. */
+export const OTHERS_LABELS = {
+  [ALERT_NONE]: '沒有其他人',
+  [ALERT_PERSON]: '有其他人',
+  [ALERT_FACE]: '偵測到別人的臉',
+};
+
 const PRIORITY = {
   [ALERT_NONE]: 0,
   [ALERT_PERSON]: 1,
@@ -33,7 +40,7 @@ export class AlertLevelState {
    * @param {'none' | 'person' | 'face'} nextLevel
    * @param {{ repeatIntervalSec: number }} settings
    * @param {number} nowMs
-   * @returns {{ fire: boolean, level: 'none' | 'person' | 'face', label: string }}
+   * @returns {{ fire: boolean, level: 'none' | 'person' | 'face' }}
    */
   tick(nextLevel, settings, nowMs) {
     const previous = this.level;
@@ -42,7 +49,7 @@ export class AlertLevelState {
     let fire = false;
     if (nextLevel === ALERT_NONE) {
       this.lastFireMs = 0;
-      return { fire, level: this.level, label: ALERT_LABELS[this.level] };
+      return { fire, level: this.level };
     }
 
     const enteredFromNone = previous === ALERT_NONE;
@@ -51,11 +58,11 @@ export class AlertLevelState {
     if (enteredFromNone || upgraded) {
       fire = true;
       this.lastFireMs = nowMs;
-      return { fire, level: this.level, label: ALERT_LABELS[this.level] };
+      return { fire, level: this.level };
     }
     if (downgraded) {
       this.lastFireMs = nowMs;
-      return { fire, level: this.level, label: ALERT_LABELS[this.level] };
+      return { fire, level: this.level };
     }
 
     const intervalMs = settings.repeatIntervalSec * 1000;
@@ -64,7 +71,7 @@ export class AlertLevelState {
       this.lastFireMs = nowMs;
     }
 
-    return { fire, level: this.level, label: ALERT_LABELS[this.level] };
+    return { fire, level: this.level };
   }
 }
 

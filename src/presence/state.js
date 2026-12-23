@@ -50,6 +50,20 @@ export function trackCountsAsPerson(t, settings) {
 }
 
 /**
+ * The person nearest the camera, taken to be the user: the largest box.
+ *
+ * With two people in view the choice cannot hide an alert, because whoever is
+ * not chosen still counts. It only decides whose face raises the level.
+ *
+ * @param {import('../tracker/bytetrack-lite.js').Track[]} people
+ * @returns {import('../tracker/bytetrack-lite.js').Track | null}
+ */
+export function nearestPerson(people) {
+  const area = (t) => (t.x2 - t.x1) * (t.y2 - t.y1);
+  return people.reduce((best, t) => (best && area(best) >= area(t) ? best : t), null);
+}
+
+/**
  * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
  * @param {import('./settings.js').AlertSettings} settings
  */

@@ -36,13 +36,13 @@ test('sets lamp and stage state for face alerts', () => {
   assert.equal(lamp.attrs['aria-label'], '偵測到臉');
 });
 
-test('clear resets visual state to none', () => {
+test('returning to none clears the emphasis', () => {
   const stage = fakeElement();
   const lamp = fakeElement();
   const visual = new VisualChannel({ stage, lamp });
 
   visual.setState('face', '偵測到臉');
-  visual.clear();
+  visual.setState('none', '無人');
 
   assert.equal(stage.classList.contains('presence-present'), false);
   assert.equal(stage.classList.contains('presence-face'), false);

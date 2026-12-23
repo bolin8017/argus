@@ -56,6 +56,7 @@ export const ALERT_MODES = [
  * @property {{ sound: boolean, notification: boolean, visual: boolean }} channels
  * @property {'quiet' | 'standard' | 'sensitive' | 'custom'} alertMode
  * @property {number} enterMs how long someone must be seen before they count as present
+ * @property {boolean} ignoreSelf leave the person nearest the camera out: that is the user
  * @property {number} minPersonCount
  * @property {number} repeatIntervalSec
  * @property {boolean} useConfirmedOnly
@@ -75,6 +76,7 @@ export const DEFAULTS = {
     visual: true,
   },
   alertMode: ALERT_MODE_STANDARD,
+  ignoreSelf: true,
   enterMs: STANDARD_PRESET.enterMs,
   minPersonCount: STANDARD_PRESET.minPersonCount,
   repeatIntervalSec: STANDARD_PRESET.repeatIntervalSec,
@@ -94,7 +96,7 @@ export function loadSettings() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULTS, channels: { ...DEFAULTS.channels } };
     const parsed = JSON.parse(raw);
-    return normalizeSettings(parsed);
+    return normalizeSettings(migrate(parsed));
   } catch {
     return { ...DEFAULTS, channels: { ...DEFAULTS.channels } };
   }
@@ -127,6 +129,7 @@ export function normalizeSettings(raw) {
       visual: bool(ch.visual, DEFAULTS.channels.visual),
     },
     alertMode: baseMode,
+    ignoreSelf: bool(r.ignoreSelf, DEFAULTS.ignoreSelf),
     enterMs: clampInt(r.enterMs, 0, 5000, preset.enterMs),
     minPersonCount: clampInt(r.minPersonCount, 1, 20, preset.minPersonCount),
     repeatIntervalSec: clampInt(r.repeatIntervalSec, 0, 300, preset.repeatIntervalSec),
@@ -143,6 +146,15 @@ export function normalizeSettings(raw) {
   }
 
   return normalized;
+}
+
+/**
+ * Settings saved before `ignoreSelf` counted the user, so a minimum of two or
+ * more people meant one fewer visitor.
+ */
+function migrate(saved) {
+  if (saved.ignoreSelf !== undefined || !(saved.minPersonCount > 1)) return saved;
+  return { ...saved, minPersonCount: saved.minPersonCount - 1 };
 }
 
 function bool(v, fallback) {
