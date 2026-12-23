@@ -46,11 +46,9 @@ function configureOrt(ort) {
   // so the Cross-Origin Isolation guarantees from server.mjs still hold.
   ort.env.wasm.wasmPaths = '/vendor/ort/';
 
-  // Threaded WASM SIMD: ORT will refuse to enable threads unless the page is
-  // cross-origin-isolated (we set COOP/COEP/CORP in server.mjs). Cap to 8 to
-  // avoid pathological scheduling on machines with very many cores.
-  const cores = (globalThis.navigator?.hardwareConcurrency ?? 4);
-  ort.env.wasm.numThreads = Math.min(Math.max(2, cores - 1), 8);
+  // One thread nearly keeps up with the detection rate. More finish a frame sooner
+  // but burn more CPU in total: four threads took 2.7 times as much.
+  ort.env.wasm.numThreads = 1;
   ort.env.wasm.simd = true;
 
   // Quieter logs by default; flip to 'verbose' when debugging EP selection.
