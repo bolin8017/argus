@@ -87,7 +87,9 @@ argus/
     verify-vendor.mjs     # Verify required runtime/model files
     build-pages.mjs       # Assemble dist/ for Pages
   tests/
-    *.test.js             # Node unit tests for alert logic
+    *.test.js             # Node unit tests: alerts, tracker, YOLO decoding
+    browser/              # Full app in Chrome with a fake webcam
+    fixtures/             # Fake webcam clip
     yolo.html             # Manual YOLO smoke page
     face.html             # Manual person-to-face smoke page
   models/                 # Large model files, gitignored
@@ -99,7 +101,8 @@ argus/
 | Script | Purpose |
 |--------|---------|
 | `npm run dev` | Start the local server on port 8765. |
-| `npm test` | Run Node unit tests for alert logic and channels. |
+| `npm test` | Run Node unit tests. |
+| `npm run test:browser` | Run the app in Chrome with a fake webcam. |
 | `npm run model:fetch` | Download and verify the default YOLO ONNX model. |
 | `npm run vendor:ort` | Copy ONNX Runtime Web files into `vendor/ort/`. |
 | `npm run vendor:human` | Copy Human, BlazeFace, and TFJS WASM files. |
@@ -115,8 +118,10 @@ The verify job runs:
 
 ```bash
 npm ci
+npm test
 npm run build
 npm run verify:pages
+npm run test:browser
 ```
 
 When `CF_PAGES_ENABLE` is true on a `main` push, the workflow uploads `dist/` and deploys it to Cloudflare Pages. See [`DEPLOY.md`](DEPLOY.md) for setup.

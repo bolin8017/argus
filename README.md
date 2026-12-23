@@ -69,6 +69,7 @@ Open `http://localhost:8765/` and allow webcam access.
 npm test
 npm run build
 npm run verify:pages
+npm run test:browser       # needs Chrome; uses a fake webcam
 ```
 
 Manual sanity pages:
