@@ -26,6 +26,8 @@ When a colleague stops by to talk, click `知道了` in that window: Argus stays
 
 Argus can also cover the browser when someone comes. A page you choose, or a page of notes, opens in a window that hides everything, tab strip included. Close it to get your screen back. This is off by default, needs Chrome's permission for pop-ups on this site, and cannot cover other programs.
 
+Argus can start by itself whenever its page opens, so that a browser that opens the page at startup is all it takes.
+
 Alerts can use an in-page sound, a system notification, and color in the corner window, the tab title, and the tab icon. An alert can be tried without a visitor. A log shows when someone came and how long they stayed, in memory only and without pictures. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
 
 ## Why It Stands Out

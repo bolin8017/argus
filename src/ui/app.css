@@ -57,6 +57,7 @@ h3 { font-size: 1rem; font-weight: 700; line-height: 1.75rem; }
 }
 .detail { margin-top: 0.6rem; max-width: 32em; color: var(--soft); font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.75rem; }
+.auto-start { margin-top: 1rem; font-size: 0.9375rem; }
 .now > .note { margin-top: 0.9rem; max-width: 32em; }
 
 button {
