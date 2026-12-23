@@ -24,7 +24,7 @@ Leave the tab and a small window appears in the corner of the screen, on top of 
 
 When a colleague stops by to talk, click `知道了` in that window: Argus stays quiet until they leave.
 
-Argus can also cover the browser when someone comes. A page you choose, or a page of notes, opens in a window that hides everything, tab strip included. Close it to get your screen back. This is off by default, needs Chrome's permission for pop-ups on this site, and cannot cover other programs.
+Argus can also switch to another page when someone comes. A page you choose, or a page of notes, opens in a new tab in front. Close it to get back to where you were. This is off by default, needs Chrome's permission for pop-ups on this site, and cannot cover other programs.
 
 Back from a meeting, you can see whether someone was at your desk: when it was empty for a minute or more and someone came and went, the corner window says so and the log has the time. No face is recognized, so dropping by yourself for a moment counts too.
 
