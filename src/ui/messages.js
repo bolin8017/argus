@@ -42,9 +42,6 @@ const PROBLEMS = {
 
 export const problemFor = (/** @type {ProblemCause} */ cause) => PROBLEMS[cause];
 
-/** Every headline above, for the display font check. */
-export const PROBLEM_HEADLINES = Object.values(PROBLEMS).map((p) => p.headline);
-
 /** @param {unknown} err what getUserMedia() threw @returns {ProblemCause} */
 export function cameraProblem(err) {
   switch (/** @type {{ name?: string }} */ (err)?.name) {

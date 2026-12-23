@@ -19,7 +19,6 @@ import { cameraProblem, formatClock, formatDuration, problemFor } from './ui/mes
 import { StatusView } from './ui/status-view.js';
 import { getPresenceCoordinator } from './presence/coordinator.js';
 import { SessionLog } from './presence/session-log.js';
-import { nearestPerson } from './presence/state.js';
 import {
   bindVideoPreviewToggle,
   isVideoPreviewVisible,
@@ -38,6 +37,8 @@ const els = {
   startBtn: /** @type {HTMLButtonElement} */ (document.getElementById('start')),
   stopBtn: /** @type {HTMLButtonElement} */ (document.getElementById('stop')),
   startNote: document.getElementById('start-note'),
+  cornerBtn: /** @type {HTMLButtonElement} */ (document.getElementById('corner-open')),
+  previewBtn: /** @type {HTMLButtonElement} */ (document.getElementById('ui-show-video')),
   stage: /** @type {HTMLElement} */ (document.querySelector('.stage')),
   logList: document.getElementById('log-list'),
   logEmpty: document.getElementById('log-empty'),
@@ -137,14 +138,19 @@ async function start() {
 
   state.running = true;
   showButton(els.stopBtn);
-  view.setPhase('watching', {
-    detail: engine.keepsRunningHidden
-      ? '可以切到別的分頁，偵測會繼續。'
-      : '這個瀏覽器切到別的分頁會暫停偵測，請讓這個分頁留在最前面。',
-  });
+  els.previewBtn.hidden = false;
+  els.cornerBtn.hidden = !view.corner.supported;
+  view.setPhase('watching', { detail: awayAdvice(view.corner.follow()) });
   engine.start(els.video, track);
   showPause();
   startHudTicker();
+}
+
+/** What happens when the user goes to look at something else. */
+function awayAdvice(cornerFollows) {
+  if (!engine.keepsRunningHidden) return '這個瀏覽器切到別的分頁會暫停偵測，請讓這個分頁留在最前面。';
+  if (!cornerFollows) return '可以切到別的分頁，偵測會繼續。';
+  return '去看別的網頁時，螢幕角落會出現小視窗告訴你狀況。瀏覽器第一次會問你，請選「每次造訪時允許」。';
 }
 
 /** Release everything a session holds. The caller says why it is over. */
@@ -161,7 +167,9 @@ function endSession() {
   els.hud.tracks.textContent = '0';
   state.overlay?.clear();
   presence.stop();
-  view.setGaze(0, 0);
+  view.corner.unfollow();
+  els.previewBtn.hidden = true;
+  els.cornerBtn.hidden = true;
   if (log.update('none', '', Date.now())) renderLog();
   showPause();
 }
@@ -202,21 +210,12 @@ function onResult({ tracks, faces, detectMs, faceMs }) {
   }
 
   if (log.update(seen.level, seen.label, Date.now())) renderLog();
-  const someone = nearestPerson(seen.counted);
-  if (someone) lookAt(someone);
-  else if (seen.level === 'none') view.setGaze(0, 0); // not on a missed frame, or the eye would twitch
   if (isVideoPreviewVisible()) {
     state.overlay?.drawPeople(tracks, {
       selfId: seen.selfId,
       faceIds: new Set(faces.map((face) => face.trackId)),
     });
   } else state.overlay?.clear();
-}
-
-/** Turn the eye to a person. The preview is mirrored, so left and right swap. */
-function lookAt(person) {
-  const { width, height } = els.canvas;
-  view.setGaze(1 - (person.x1 + person.x2) / width, (person.y1 + person.y2) / height - 1);
 }
 
 function renderLog() {
@@ -255,12 +254,14 @@ els.startBtn?.addEventListener('click', () => {
 });
 els.stopBtn?.addEventListener('click', () => {
   endSession();
+  view.corner.close();
   els.startBtn.textContent = '開始看守';
   showButton(els.startBtn);
   view.setPhase('idle');
 });
 
-// Without background frames, the tab title is the only place a hidden page can say it has paused.
+els.cornerBtn.addEventListener('click', () => void view.corner.open());
+
 function showPause() {
   view.setPaused(state.running && !engine.keepsRunningHidden && document.hidden);
 }

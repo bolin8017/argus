@@ -13,10 +13,10 @@ const TRACK_COLORS = [
   '#34d399', '#fb923c', '#60a5fa', '#f87171',
 ];
 
-// The page's state colors (app.css): bronze for a person, signal red once their face is seen.
-const SELF = { color: '#dce8e2', text: '#0e3237' };
-const PERSON = { color: '#e9a23b', text: '#2a1703' };
-const FACE = { color: '#b72e17', text: '#ffffff' };
+// The state colors of status-view.js: gray for the user, amber for others, brighter once a face shows.
+const SELF = { color: '#c9ced2', text: '#24292c' };
+const PERSON = { color: '#8a5a00', text: '#ffffff' };
+const FACE = { color: '#ffb02e', text: '#241a07' };
 
 export class Overlay {
   /**

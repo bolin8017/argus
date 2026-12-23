@@ -32,7 +32,7 @@ test('the user alone raises no alert until they choose to be counted', async () 
   await sleep(3000); // every preset would have alerted by now
   const alone = await readUi(page);
   assert.equal(alone.tracks, '1');
-  assert.equal(alone.headline, '沒有其他人');
+  assert.equal(alone.headline, '只有你');
 
   await click(page, '#alert-ignore-self');
   await waitForUi(page, () => document.documentElement.dataset.level !== 'none');

@@ -38,7 +38,7 @@ Detection runs in a worker because browsers stop a hidden page's video callbacks
 
 ### When detection ends on its own
 
-The page never claims to be watching when nothing is being detected. It stops the session, turns gray, shows the problem and what to do about it in the headline, the line below and the tab title, and uses every enabled alert channel once when:
+The page never claims to be watching when nothing is being detected. It stops the session, shows the problem in the headline, the corner window and the tab title, says what to do about it below the headline, and uses every enabled alert channel once when:
 
 - the camera is disconnected,
 - no result arrives for 10 seconds, whether from missing frames or failing inference,
@@ -48,14 +48,21 @@ After a stall or a crash, the next start loads a fresh worker. WebGPU falls back
 
 The visible video is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
 
-## Page as Status Light
+## Status and Corner Window
 
-`src/ui/status-view.js` owns everything that shows state: ground color, headline, eye, tab title and tab icon. It combines a phase (`idle`, `starting`, `watching`, `failed`) with the alert level, and writes three attributes on `<html>`:
+`src/ui/status-view.js` owns everything that shows state: headline, corner window, tab title and tab icon. It combines a phase (`idle`, `starting`, `watching`, `failed`) with the alert level, and writes three attributes on `<html>`:
 
 - `data-phase` and `data-level` are always true.
-- `data-ground` picks the colors in `app.css`. With the color channel off it stays at the phase, so the page, tab title and tab icon keep calm while the headline still tells the truth.
+- `data-tone` picks the colors. With the color channel off it stays at the phase, so the dot, corner window, tab title and tab icon keep calm while the words still tell the truth.
 
-Each state has one ground and one ink, with a contrast of at least 4.5:1 for all text. The eye turns to the nearest person who can raise an alert, which also shows where they are when the camera picture is hidden.
+Amber means people. Red is left out, because Chrome puts a red icon on every tab that uses the camera.
+
+`src/ui/corner-window.js` shows the same state in a Document Picture-in-Picture window while the user looks at something else. While a session runs, the page registers a Media Session handler for `enterpictureinpicture`, and Chrome calls it when the user leaves a tab that is using the camera ([automatic picture-in-picture](https://developer.chrome.com/blog/automatic-picture-in-picture)). Chrome closes the window when the user returns.
+
+- This works on `https://` and `file://` only. On `http://localhost`, open the window with the button, or use a Pages preview.
+- The user has to allow it once. Chrome asks in the first window that opens.
+- The window stays open when detection ends on its own, so that it can say so. Stopping closes it.
+- Chrome sets the smallest size, 240 by 52 CSS pixels plus its own title bar, and picks the corner.
 
 People are marked by box only. The face box is drawn on `tests/face.html`, not in the app, where the label says whether a face is visible.
 
@@ -69,7 +76,7 @@ The alert coordinator emits one highest-priority state per tick:
 | 1 | `有人` | A qualifying person is present. |
 | 2 | `偵測到臉` | A fresh face sample qualifies inside a person track. |
 
-With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `沒有其他人`, `有其他人` and `偵測到別人的臉`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
+With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `只有你`, `背後有人` and `有人面向螢幕`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
 
 Face alerts use fresh detector samples, not cached boxes, so throttled face detection does not keep a stale face state alive forever.
 
@@ -112,7 +119,7 @@ argus/
     tracker/              # ByteTrack-lite implementation
     pipeline/             # Person and face pipelines
     presence/             # Alert settings, state, coordinator, channels
-    ui/                   # Status view, eye, messages, overlay, styles and display font
+    ui/                   # Status view, corner window, messages, overlay and styles
   scripts/
     fetch-model.mjs       # Download and verify YOLO weights
     vendor-ort.mjs        # Stage ONNX Runtime Web files

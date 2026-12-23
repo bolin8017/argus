@@ -34,19 +34,15 @@ test('a second person behind the user raises the alert', async () => {
 
   const ui = await readUi(page);
   assert.equal(ui.tracks, '2');
-  assert.equal(ui.ground, 'face');
-  assert.match(ui.title, /^偵測到別人的臉/);
-  assert.deepEqual(ui.log, ['偵測到別人的臉']);
-
-  // The visitor is on the left of the mirrored preview, and the eye looks there.
-  const gaze = await page.evaluate(() => document.documentElement.style.getPropertyValue('--gaze-x'));
-  assert.ok(Number(gaze) < -0.3, `eye looks at ${gaze}`);
+  assert.equal(ui.tone, 'face');
+  assert.match(ui.title, /^有人面向螢幕/);
+  assert.deepEqual(ui.log, ['有人面向螢幕']);
 
   // Without the color channel the page stays calm, but still says who is there.
   await click(page, '#alert-ch-visual');
-  await waitForUi(page, () => document.documentElement.dataset.ground === 'watching', 5000);
+  await waitForUi(page, () => document.documentElement.dataset.tone === 'watching', 5000);
   const calm = await readUi(page);
-  assert.equal(calm.headline, '偵測到別人的臉');
+  assert.equal(calm.headline, '有人面向螢幕');
   assert.match(calm.title, /^看守中/);
   assert.deepEqual(errors, []);
   await page.close();
@@ -57,7 +53,7 @@ test('the tab itself shows a visitor while another tab is in front', async () =>
   const calmIcon = await page.$eval('#favicon', (el) => el.href);
   await whileHidden(page, async () => {
     await click(page, '#start');
-    await waitForUi(page, () => document.title.startsWith('偵測到別人的臉'));
+    await waitForUi(page, () => document.title.startsWith('有人面向螢幕'));
     assert.notEqual(await page.$eval('#favicon', (el) => el.href), calmIcon);
   });
   await page.close();
@@ -67,11 +63,11 @@ test('an alert can be tried without a visitor', async () => {
   const { page, errors } = await openApp(browser, server.url);
   await click(page, '[data-try="person"]');
   const trying = await readUi(page);
-  assert.equal(trying.headline, '有其他人');
-  assert.equal(trying.ground, 'person');
+  assert.equal(trying.headline, '背後有人');
+  assert.equal(trying.tone, 'person');
   assert.match(trying.detail, /試一次/);
 
-  await waitForUi(page, () => document.documentElement.dataset.ground === 'idle', 5000);
+  await waitForUi(page, () => document.documentElement.dataset.tone === 'idle', 5000);
   const after = await readUi(page);
   assert.equal(after.canStart, true);
   assert.deepEqual(after.log, []);

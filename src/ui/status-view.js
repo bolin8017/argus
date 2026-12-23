@@ -1,17 +1,29 @@
 /**
- * The page as one status light. Shows what Argus is doing (phase) and who is
- * there (level) through the ground color, the headline, the eye, the tab title
- * and the tab icon.
+ * Everything that shows state: the headline, the corner window, the tab title
+ * and the tab icon. They combine what Argus is doing (phase) with who is there
+ * (level).
  *
- * The headline always tells the truth. Turning the color channel off only keeps
- * the ground color, tab title and tab icon calm.
+ * The words always tell the truth. Turning the color channel off only keeps the
+ * colors and the tab title calm.
  */
 
-import { EYE_SVG, faviconUrl } from './eye.js';
+import { CornerWindow } from './corner-window.js';
 import { formatClock, formatDuration } from './messages.js';
 
-export const IDLE_HEADLINE = '有人走到你背後\u200b就提醒你';
-export const STARTING_HEADLINE = '正在開始';
+const IDLE_HEADLINE = '有人走到你背後就提醒你';
+const STARTING_HEADLINE = '正在開始';
+
+/**
+ * Colors by state, also in app.css and corner.css. Amber means people. Red stays
+ * out of it: Chrome marks every tab that uses the camera with a red icon.
+ */
+const TONES = { idle: '#9aa3a8', watching: '#7d868c', person: '#d98a00', face: '#ffb02e', failed: '#3c4043' };
+
+function faviconUrl(tone) {
+  const bar = tone === 'failed' ? '<path d="M9 16h14" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="${TONES[tone]}"/>${bar}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
 
 export class StatusView {
   /** @param {Document} doc */
@@ -21,10 +33,9 @@ export class StatusView {
     this.headline = doc.getElementById('headline');
     this.detail = doc.getElementById('detail');
     this.icon = doc.getElementById('favicon');
-    this.themeColor = doc.getElementById('theme-color');
+    this.corner = new CornerWindow();
     this.idleTitle = doc.title;
     this.idleDetail = this.detail.textContent;
-    for (const el of doc.querySelectorAll('[data-eye]')) el.innerHTML = EYE_SVG;
 
     /** @type {'idle' | 'starting' | 'watching' | 'failed'} */ this.phase = 'idle';
     this.phaseSince = 0;
@@ -75,32 +86,27 @@ export class StatusView {
     this.render();
   }
 
-  /** Whether a hidden tab has stopped detection, which only its title can show. */
+  /** Whether a hidden tab has stopped detection, which only its title and the corner window can show. */
   setPaused(paused) {
     this.paused = paused;
     this.render();
   }
 
-  /** Point the eye at a spot in the mirrored preview, each axis from -1 to 1. */
-  setGaze(x, y) {
-    this.root.style.setProperty('--gaze-x', x.toFixed(2));
-    this.root.style.setProperty('--gaze-y', y.toFixed(2));
-  }
-
   render() {
     const someone = this.level === 'person' || this.level === 'face';
     const shownLevel = someone && this.colored ? this.level : 'none';
+    const tone = shownLevel === 'none' ? this.phase : shownLevel;
     this.root.dataset.phase = this.phase;
     this.root.dataset.level = this.level;
-    this.root.dataset.ground = shownLevel === 'none' ? this.phase : shownLevel;
-    setText(this.headline, this._headline(someone));
+    this.root.dataset.tone = tone;
+    const headline = this._headline(someone);
+    setText(this.headline, headline);
     this.renderDetail();
+    this.corner.show(tone, this.paused ? '已暫停' : headline);
 
     const title = this._title(shownLevel);
     if (this.doc.title !== title) this.doc.title = title;
-    const icon = { idle: 'idle', starting: 'idle', watching: 'none', failed: 'failed' }[this.phase];
-    this.icon.href = faviconUrl(shownLevel === 'none' ? icon : shownLevel);
-    this.themeColor.content = this.doc.defaultView.getComputedStyle(this.root).getPropertyValue('--ground').trim();
+    this.icon.href = faviconUrl(tone === 'starting' ? 'idle' : tone);
   }
 
   /** The line under the headline. Call every second or so: it counts time. */

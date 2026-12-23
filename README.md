@@ -18,9 +18,11 @@ Argus watches the webcam feed and reports three factual states:
 - `有人`: a person is detected.
 - `偵測到臉`: a face is detected inside a person region, so the alert level increases.
 
-The camera usually faces the user, so by default the person nearest the camera is taken to be the user and left out. The labels then speak of other people: `沒有其他人`, `有其他人`, `偵測到別人的臉`. No identity is recognized or stored, so someone who walks up while the user is away counts as the user. Turn the option off when the camera points somewhere else, such as at a door.
+The camera usually faces the user, so by default the person nearest the camera is taken to be the user and left out. The labels then speak of other people: `只有你`, `背後有人`, `有人面向螢幕`. No identity is recognized or stored, so someone who walks up while the user is away counts as the user. Turn the option off when the camera points somewhere else, such as at a door.
 
-Alerts can use an in-page sound, a system notification, and color: the whole page, the tab title, and the tab icon change with the state, so a glance is enough. An alert can be tried without a visitor. A log shows when someone came and how long they stayed, in memory only and without pictures. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
+Leave the tab and a small window appears in the corner of the screen, on top of everything else. It is gray while you are alone and turns amber when someone is there, and it closes when you come back. No extension or installed app is involved: it is Chrome's automatic picture-in-picture, which asks for permission the first time. In browsers without it, a button on the page opens the window where the browser supports it, and system notifications cover the rest.
+
+Alerts can use an in-page sound, a system notification, and color in the corner window, the tab title, and the tab icon. An alert can be tried without a visitor. A log shows when someone came and how long they stayed, in memory only and without pictures. Sensitivity presets keep the UI approachable, while advanced settings expose person and face thresholds when needed.
 
 ## Why It Stands Out
 
@@ -35,7 +37,7 @@ Open the live site and grant camera permission:
 
 **https://argus-bnl.pages.dev/**
 
-For the best demo, use a Chromium-class browser. Keep the tab open: Chrome and Edge go on detecting while it is hidden or minimized, other browsers pause and say so in the tab title. Safari and Firefox fall back to WASM where WebGPU is missing.
+For the best demo, use a Chromium-class browser. Keep the tab open; Argus looks only three times a second to save power. Chrome and Edge go on detecting while it is hidden or minimized, other browsers pause and say so in the tab title. Safari and Firefox fall back to WASM where WebGPU is missing.
 
 ## Architecture at a Glance
 
@@ -45,7 +47,7 @@ webcam frame
   -> track smoothing: ByteTrack-lite
   -> face detector: Human / BlazeFace inside person ROIs
   -> graded alert coordinator
-  -> sound / notification / page color
+  -> sound / notification / corner window
 ```
 
 The preview is mirrored for the user, but the models read the original frame. The overlay compensates for the mirror transform so boxes line up with what you see.

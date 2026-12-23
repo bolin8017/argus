@@ -7,7 +7,7 @@ const STORAGE_KEY = 'argus.uiSettings.v1';
 /** @typedef {{ showVideoPreview: boolean }} UiSettings */
 
 export const DEFAULTS = {
-  showVideoPreview: true,
+  showVideoPreview: false,
 };
 
 /**
@@ -49,21 +49,24 @@ export function applyVideoPreview(show) {
 }
 
 /**
- * Wire checkbox; call once on page load.
+ * Wire the button; call once on page load.
  * @returns {() => UiSettings}
  */
 export function bindVideoPreviewToggle() {
-  const cb = /** @type {HTMLInputElement | null} */ (document.getElementById('ui-show-video'));
+  const button = document.getElementById('ui-show-video');
   let settings = loadUiSettings();
 
   const sync = () => {
-    if (cb) cb.checked = settings.showVideoPreview;
+    if (button) {
+      button.textContent = settings.showVideoPreview ? '收起鏡頭畫面' : '看鏡頭畫面';
+      button.setAttribute('aria-expanded', String(settings.showVideoPreview));
+    }
     applyVideoPreview(settings.showVideoPreview);
   };
 
-  cb?.addEventListener('change', () => {
-    settings = saveUiSettings({ showVideoPreview: cb.checked });
-    applyVideoPreview(settings.showVideoPreview);
+  button?.addEventListener('click', () => {
+    settings = saveUiSettings({ showVideoPreview: !settings.showVideoPreview });
+    sync();
   });
 
   sync();

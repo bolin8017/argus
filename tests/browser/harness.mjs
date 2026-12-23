@@ -75,7 +75,7 @@ export const readUi = (page) =>
   page.evaluate(() => ({
     phase: document.documentElement.dataset.phase,
     level: document.documentElement.dataset.level,
-    ground: document.documentElement.dataset.ground,
+    tone: document.documentElement.dataset.tone,
     headline: document.getElementById('headline').textContent,
     detail: document.getElementById('detail').textContent,
     error: document.getElementById('hud-error').textContent,
@@ -97,6 +97,13 @@ export async function startDetecting(page) {
   await click(page, '#start');
   await page.waitForFunction((n) => window.__results > n + 3, { timeout: 45_000, polling: 200 }, before);
 }
+
+/** What the corner window shows, or null while it is closed. */
+export const readCorner = (page) =>
+  page.evaluate(() => {
+    const body = window.documentPictureInPicture.window?.document.body;
+    return body ? { tone: body.dataset.tone, text: body.textContent } : null;
+  });
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
