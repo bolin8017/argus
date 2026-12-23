@@ -56,6 +56,16 @@ test('a page of another site can cover the browser instead', async () => {
       el.value = url;
       el.dispatchEvent(new Event('change'));
     }, work);
+    const rejects = await page.$eval('#alert-cover-url', (el) => {
+      const { value } = el;
+      const type = (text) => {
+        el.value = text;
+        el.dispatchEvent(new Event('change'));
+        return el.validationMessage;
+      };
+      return [type('not a page') !== '', type(value) === ''];
+    });
+    assert.deepEqual(rejects, [true, true]);
     await click(page, '#alert-ch-cover');
     await sleep(500);
     const previews = await workPages();

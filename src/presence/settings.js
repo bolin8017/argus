@@ -168,7 +168,8 @@ function migrate(saved) {
 /** A web address as people type it, or '' when it is not one. */
 function webAddress(v) {
   const text = typeof v === 'string' ? v.trim() : '';
-  if (!text) return '';
+  // Browsers would turn spaces into part of a host name; Node refuses them.
+  if (!text || /\s/.test(text)) return '';
   try {
     const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `https://${text}`);
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
