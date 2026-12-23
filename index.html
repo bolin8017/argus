@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW" data-phase="idle" data-level="none" data-tone="idle">
+<html lang="zh-Hant-TW" data-phase="idle" data-level="none" data-tone="idle" data-setup="done">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,107 +14,55 @@
     <main>
       <section class="now" aria-label="目前狀態">
         <p id="headline" class="headline" role="status">有人走到你背後就提醒你</p>
-        <p id="detail" class="detail">Argus 用你的攝影機看著背後。影像只在你的電腦上處理，不會上傳，也不會存檔。</p>
+        <p id="detail" class="detail">你盯著螢幕時，Argus 用攝影機幫你看著背後。影像只在你的電腦上處理，不會上傳，也不會存檔。</p>
         <div class="actions">
+          <button type="button" id="setup-begin" class="primary first-visit">開始設定</button>
           <button type="button" id="start" class="primary">開始看守</button>
           <button type="button" id="stop" class="primary" hidden>停止看守</button>
           <button type="button" id="corner-open" hidden>現在就放到角落</button>
-          <button type="button" id="ui-show-video" aria-expanded="false" aria-controls="stage" hidden>看鏡頭畫面</button>
         </div>
         <label class="switch auto-start"><input type="checkbox" role="switch" id="auto-start"><span>以後打開這一頁就自動開始</span></label>
-        <p id="start-note" class="note">瀏覽器會先問你能不能使用攝影機，接著下載約 16 MB 的偵測模型。</p>
-        <div id="stage" class="stage stage--preview-hidden">
-          <video id="video" muted playsinline></video>
-          <canvas id="overlay" aria-hidden="true"></canvas>
-        </div>
+        <p class="note first-visit">一共三步：架好攝影機、選提醒方式、決定要不要切換分頁。不用安裝任何東西。</p>
       </section>
 
-      <details class="fold">
-        <summary><h2>設定</h2></summary>
-        <form id="alert-settings" class="settings">
-          <section class="group" aria-labelledby="who-title">
-            <h3 id="who-title">誰要算進去</h3>
-            <div class="group-body">
-              <label class="switch">
-                <input type="checkbox" role="switch" id="alert-ignore-self" aria-describedby="ignore-self-note" checked>
-                <span>攝影機會拍到我，不要算我</span>
-              </label>
-              <p id="ignore-self-note" class="note">最靠近攝影機的人會當成你。你離開座位時，單獨走近的人也會被當成你，不會提醒。攝影機對著門口之類的地方時，請關掉。</p>
-            </div>
-          </section>
+      <figure id="desk-plan" class="desk first-visit">
+        <div class="desk-drawing">
+          <svg viewBox="0 0 560 300" aria-hidden="true">
+            <rect class="desk-aisle" x="0" y="206" width="560" height="94" />
+            <path class="desk-view" d="M280 34 60.8 313h438.4z" />
+            <g class="desk-furniture">
+              <rect x="-10" y="12" width="130" height="58" rx="5" />
+              <rect x="185" y="12" width="190" height="58" rx="5" />
+              <rect x="440" y="12" width="130" height="58" rx="5" />
+              <path d="M16 30h68M476 30h68" />
+            </g>
+            <path class="desk-screen" d="M232 30h96" />
+            <circle class="desk-camera" cx="280" cy="34" r="5" />
+            <g class="desk-person" transform="translate(280 118)">
+              <ellipse rx="36" ry="15" />
+              <circle r="15" />
+            </g>
+            <g class="desk-person desk-visitor">
+              <ellipse rx="36" ry="15" />
+              <circle r="15" />
+            </g>
+          </svg>
+          <span class="desk-label desk-label--camera">攝影機</span>
+          <span class="desk-label desk-label--you">你</span>
+          <span class="desk-label desk-label--aisle">走道</span>
+          <input type="range" id="desk-visitor" min="0" max="100" value="62" aria-label="走道上的人">
+        </div>
+        <figcaption>
+          <p id="desk-corner" class="corner-sample" data-tone="person"><span class="corner-text">背後有人</span></p>
+          <p class="note">你看別的網頁時，這個小視窗會待在螢幕角落。左右拖動走道上的人，看看小視窗怎麼變。</p>
+        </figcaption>
+      </figure>
 
-          <section class="group" aria-labelledby="how-title">
-            <h3 id="how-title">怎麼通知你</h3>
-            <div class="group-body">
-              <div class="row">
-                <label class="switch"><input type="checkbox" role="switch" id="alert-ch-sound" checked><span>提示音</span></label>
-                <label id="alert-sound-extras" class="volume"><span>音量</span><input type="range" id="alert-volume" min="0" max="1" step="0.05" value="0.7"></label>
-              </div>
-              <div class="row">
-                <label class="switch"><input type="checkbox" role="switch" id="alert-ch-visual" checked><span>角落小視窗和分頁圖示變色</span></label>
-              </div>
-              <div class="row">
-                <label class="switch"><input type="checkbox" role="switch" id="alert-ch-notification" aria-describedby="alert-notif-hint"><span>系統通知</span></label>
-                <span id="alert-notif-hint" class="note"></span>
-              </div>
-              <div class="row">
-                <label class="switch"><input type="checkbox" role="switch" id="alert-ch-cover" aria-describedby="cover-note"><span>有人來就切到另一個分頁</span></label>
-              </div>
-              <div id="alert-cover-extras" class="extras" hidden>
-                <div class="row">
-                  <select id="alert-cover-level" aria-label="什麼時候切換">
-                    <option value="person">背後有人就切換</option>
-                    <option value="face">有人面向螢幕才切換</option>
-                  </select>
-                  <button type="button" id="alert-cover-try">試試看</button>
-                </div>
-                <label class="field"><span>要切到的網頁</span><input type="text" inputmode="url" id="alert-cover-url" placeholder="留空就用 Argus 的筆記" autocomplete="off" spellcheck="false"></label>
-                <p id="alert-cover-hint" class="hint" role="status"></p>
-                <p id="cover-note" class="note">可以填你的工作網站，有人來時會開成新分頁，關掉就回到你原本看的那一頁。留空會用 Argus 的<a href="/notes/" target="_blank">筆記</a>，請先寫幾行工作內容，才不會是空白的一頁。其他分頁的標題還是看得到，瀏覽器以外的程式也遮不住。不想出聲請關掉提示音。</p>
-              </div>
-              <div class="row try">
-                <span>先試一次：</span>
-                <button type="button" data-try="person">背後有人</button>
-                <button type="button" data-try="face">有人面向螢幕</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="group" aria-labelledby="mode-title">
-            <h3 id="mode-title">多快提醒你</h3>
-            <div class="group-body">
-              <div id="alert-mode" class="modes" role="radiogroup" aria-labelledby="mode-title">
-                <label><input type="radio" name="alert-mode" value="quiet"><span class="mode-name">安靜</span><span class="note" data-preset="quiet"></span></label>
-                <label><input type="radio" name="alert-mode" value="standard" checked><span class="mode-name">標準</span><span class="note" data-preset="standard"></span></label>
-                <label><input type="radio" name="alert-mode" value="sensitive"><span class="mode-name">敏感</span><span class="note" data-preset="sensitive"></span></label>
-                <label id="alert-mode-custom" hidden><input type="radio" name="alert-mode" value="custom"><span class="mode-name">自訂</span><span class="note">用你在下面調整的數字</span></label>
-              </div>
-
-              <details id="alert-advanced">
-                <summary>細部調整</summary>
-                <div class="fields">
-                  <label for="alert-enter">出現多久才提醒</label>
-                  <span><input type="number" id="alert-enter" min="0" max="5" step="0.1"> 秒</span>
-                  <label for="alert-leave">消失多久才算離開</label>
-                  <span><input type="number" id="alert-leave" min="0.25" max="30" step="0.25"> 秒</span>
-                  <label for="alert-interval">人還在時，隔多久再提醒<small>填 0 就只提醒一次</small></label>
-                  <span><input type="number" id="alert-interval" min="0" max="300"> 秒</span>
-                  <label for="alert-min-persons">至少幾個人才提醒</label>
-                  <span><input type="number" id="alert-min-persons" min="1" max="20"> 人</span>
-                  <label for="alert-min-score">多像人才算<small>越高越不會誤報，也越容易漏掉</small></label>
-                  <span><input type="number" id="alert-min-score" min="25" max="100" step="5"> %</span>
-                  <label for="alert-face-hits">要看到幾次臉才算</label>
-                  <span><input type="number" id="alert-face-hits" min="1" max="20"> 次</span>
-                  <label for="alert-face-window">在多長的時間內計算次數</label>
-                  <span><input type="number" id="alert-face-window" min="0.25" max="10" step="0.25"> 秒</span>
-                  <label for="alert-confirmed-only">只算連續看到 3 次以上的人</label>
-                  <span class="switch"><input type="checkbox" role="switch" id="alert-confirmed-only"></span>
-                </div>
-              </details>
-            </div>
-          </section>
-        </form>
-      </details>
+      <ol class="progress" aria-label="設定步驟">
+        <li data-step="1">攝影機</li>
+        <li data-step="2">提醒方式</li>
+        <li data-step="3">切換分頁</li>
+      </ol>
 
       <details id="log-fold" class="fold">
         <summary><h2>出現紀錄</h2></summary>
@@ -123,6 +71,117 @@
         <p class="note">座位空了 1 分鐘以上，中間有人來過又離開，會記成「你不在時有人來過」。Argus 不認得臉，你自己短暫回座也會算進去。</p>
         <p class="note">紀錄只留在這個分頁，關掉就消失，不存任何影像。</p>
       </details>
+
+      <form id="alert-settings">
+        <details id="camera-item" class="fold item" data-step="1">
+          <summary><h2>攝影機</h2></summary>
+          <div class="item-body">
+            <h3 class="question" tabindex="-1">攝影機拍得到你背後嗎？</h3>
+            <p class="note">放在螢幕上方最合適。畫面裡要看得到你身後的走道，不能只有你自己。</p>
+            <div class="camera-off">
+              <button type="button" id="camera-on" class="primary">打開攝影機</button>
+              <p class="note">瀏覽器會問你能不能使用攝影機，請選「允許」。第一次會下載約 16 MB 的偵測模型。</p>
+            </div>
+            <div class="camera">
+              <div id="stage" class="stage" hidden>
+                <video id="camera-picture" muted playsinline></video>
+                <canvas id="overlay" aria-hidden="true"></canvas>
+              </div>
+              <label class="switch">
+                <input type="checkbox" role="switch" id="alert-ignore-self" aria-describedby="ignore-self-note" checked>
+                <span>攝影機會拍到我，別把我算進去</span>
+              </label>
+              <p id="ignore-self-note" class="note">最靠近攝影機的人會當成你。你離開座位時，單獨走近的人也會被當成你，不會提醒。攝影機對著門口之類的地方時，請關掉。</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="fold item" data-step="2">
+          <summary><h2>提醒方式</h2></summary>
+          <div class="item-body">
+            <h3 class="question" tabindex="-1">背後有人時，要怎麼告訴你？</h3>
+            <div class="choice">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-visual" aria-describedby="visual-note" checked><span>角落小視窗和分頁圖示變色</span></label>
+              <p id="visual-note" class="note">最不顯眼。第一次切到別的網頁時瀏覽器會問你，請選「每次造訪時允許」。</p>
+            </div>
+            <div class="choice">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-sound" aria-describedby="sound-note" checked><span>提示音</span></label>
+              <p id="sound-note" class="note">沒戴耳機的話，旁邊的人也聽得到。</p>
+              <label id="alert-sound-extras" class="volume"><span>音量</span><input type="range" id="alert-volume" min="0" max="1" step="0.05" value="0.7"></label>
+            </div>
+            <div class="choice">
+              <label class="switch"><input type="checkbox" role="switch" id="alert-ch-notification" aria-describedby="alert-notif-hint"><span>系統通知</span></label>
+              <p id="alert-notif-hint" class="note"></p>
+            </div>
+            <div class="row try">
+              <span>先試一次：</span>
+              <button type="button" data-try="person">背後有人</button>
+              <button type="button" data-try="face">有人面向螢幕</button>
+            </div>
+          </div>
+        </details>
+
+        <details id="cover-item" class="fold item" data-step="3">
+          <summary><h2>切換分頁</h2></summary>
+          <div class="item-body">
+            <h3 class="question" tabindex="-1">有人來時，要不要換掉畫面？</h3>
+            <p class="note">不想讓人看到你正在看的網頁時才需要，不需要就保持關閉。</p>
+            <label class="switch"><input type="checkbox" role="switch" id="alert-ch-cover" aria-describedby="cover-note"><span>有人來就切到另一個分頁</span></label>
+            <div id="alert-cover-extras" class="extras" hidden>
+              <div class="row">
+                <select id="alert-cover-level" aria-label="什麼時候切換">
+                  <option value="person">背後有人就切換</option>
+                  <option value="face">有人面向螢幕才切換</option>
+                </select>
+                <button type="button" id="alert-cover-try">試試看</button>
+              </div>
+              <label class="field"><span>要切到的網頁</span><input type="text" inputmode="url" id="alert-cover-url" placeholder="留空就用 Argus 的筆記" autocomplete="off" spellcheck="false"></label>
+              <p id="alert-cover-hint" class="hint" role="status"></p>
+              <p id="cover-note" class="note">可以填你的工作網站，有人來時會開成新分頁，關掉就回到你原本看的那一頁。留空會用 Argus 的<a href="/notes/" target="_blank">筆記</a>，請先寫幾行工作內容，才不會是空白的一頁。其他分頁的標題還是看得到，瀏覽器以外的程式也遮不住。不想出聲請關掉提示音。</p>
+            </div>
+          </div>
+        </details>
+
+        <details class="fold item">
+          <summary><h2 id="mode-title">多快提醒你</h2></summary>
+          <div class="item-body">
+            <div id="alert-mode" class="modes" role="radiogroup" aria-labelledby="mode-title">
+              <label><input type="radio" name="alert-mode" value="quiet"><span class="mode-name">安靜</span><span class="note" data-preset="quiet"></span></label>
+              <label><input type="radio" name="alert-mode" value="standard" checked><span class="mode-name">標準</span><span class="note" data-preset="standard"></span></label>
+              <label><input type="radio" name="alert-mode" value="sensitive"><span class="mode-name">敏感</span><span class="note" data-preset="sensitive"></span></label>
+              <label id="alert-mode-custom" hidden><input type="radio" name="alert-mode" value="custom"><span class="mode-name">自訂</span><span class="note">用你在下面調整的數字</span></label>
+            </div>
+
+            <details id="alert-advanced">
+              <summary>細部調整</summary>
+              <div class="fields">
+                <label for="alert-enter">出現多久才提醒</label>
+                <span><input type="number" id="alert-enter" min="0" max="5" step="0.1"> 秒</span>
+                <label for="alert-leave">消失多久才算離開</label>
+                <span><input type="number" id="alert-leave" min="0.25" max="30" step="0.25"> 秒</span>
+                <label for="alert-interval">人還在時，隔多久再提醒<small>填 0 就只提醒一次</small></label>
+                <span><input type="number" id="alert-interval" min="0" max="300"> 秒</span>
+                <label for="alert-min-persons">至少幾個人才提醒</label>
+                <span><input type="number" id="alert-min-persons" min="1" max="20"> 人</span>
+                <label for="alert-min-score">多像人才算<small>越高越不會誤報，也越容易漏掉</small></label>
+                <span><input type="number" id="alert-min-score" min="25" max="100" step="5"> %</span>
+                <label for="alert-face-hits">要看到幾次臉才算</label>
+                <span><input type="number" id="alert-face-hits" min="1" max="20"> 次</span>
+                <label for="alert-face-window">在多長的時間內計算次數</label>
+                <span><input type="number" id="alert-face-window" min="0.25" max="10" step="0.25"> 秒</span>
+                <label for="alert-confirmed-only">只算連續看到 3 次以上的人</label>
+                <span class="switch"><input type="checkbox" role="switch" id="alert-confirmed-only"></span>
+              </div>
+            </details>
+          </div>
+        </details>
+      </form>
+
+      <div class="setup-nav">
+        <button type="button" id="setup-next" class="primary">下一步</button>
+        <button type="button" id="setup-back">上一步</button>
+        <button type="button" id="setup-skip">跳過，其餘用預設值</button>
+      </div>
 
       <details class="fold">
         <summary><h2>偵測數據</h2></summary>
@@ -135,9 +194,14 @@
           <div class="stats-wide"><dt>最近一次錯誤</dt><dd id="hud-error">沒有</dd></div>
         </dl>
       </details>
+      <!-- Browsers whose workers cannot read the camera take their frames from here. -->
+      <video id="video" class="frame-source" muted playsinline></video>
     </main>
 
-    <footer>Argus 用開源模型 YOLO11n 找人、BlazeFace 找臉。<a href="https://github.com/bolin8017/argus">在 GitHub 看原始碼</a></footer>
+    <footer>
+      <button type="button" id="setup-again">重新設定一次</button>
+      <p>Argus 用開源模型 YOLO11n 找人、BlazeFace 找臉。<a href="https://github.com/bolin8017/argus">在 GitHub 看原始碼</a></p>
+    </footer>
 
     <script type="module" src="/src/app.js"></script>
   </body>

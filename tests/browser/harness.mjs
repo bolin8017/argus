@@ -51,8 +51,9 @@ export async function launchChrome(webcam = 'webcam-person.mjpeg', { blockPopups
  * Open the app in a new tab and collect uncaught page errors.
  * `window.__workers` and `window.__results` count workers and detection results.
  * @param {string | (() => void)} [setup] runs in the page before any app code
+ * @param {{ firstVisit?: boolean }} [opts] otherwise the user has been through the setup
  */
-export async function openApp(browser, url, setup) {
+export async function openApp(browser, url, setup, { firstVisit = false } = {}) {
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(() => {
     localStorage.clear(); // settings changed by an earlier test
@@ -68,6 +69,11 @@ export async function openApp(browser, url, setup) {
       }
     };
   });
+  if (!firstVisit) {
+    await page.evaluateOnNewDocument(() => {
+      localStorage.setItem('argus.uiSettings.v1', JSON.stringify({ setupDone: true }));
+    });
+  }
   if (setup) await page.evaluateOnNewDocument(setup);
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));

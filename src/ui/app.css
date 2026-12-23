@@ -2,6 +2,9 @@
  * A quiet page: one status line, a few buttons, everything else folded away.
  * The state only colors the dot next to the headline; see TONES in
  * status-view.js.
+ *
+ * data-setup on the root shows the parts for the first visit (`new`), the setup
+ * (`steps`) or every other day (`done`); see setup.js.
  */
 
 :root {
@@ -58,7 +61,7 @@ h3 { font-size: 1rem; font-weight: 700; line-height: 1.75rem; }
 .detail { margin-top: 0.6rem; max-width: 32em; color: var(--soft); font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.75rem; }
 .auto-start { margin-top: 1rem; font-size: 0.9375rem; }
-.now > .note { margin-top: 0.9rem; max-width: 32em; }
+.now > .note { margin-top: 1rem; max-width: 32em; }
 
 button {
   min-height: 2.75rem;
@@ -72,17 +75,19 @@ button {
   cursor: pointer;
 }
 button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-button.primary, .try button, .extras button, select, .field input { background: var(--field); border-color: var(--edge); }
+button.primary, .try button, .extras button, [data-setup="new"] #start, select, .field input { background: var(--field); border-color: var(--edge); }
 button.primary { font-weight: 500; }
 button.primary:hover, .try button:hover { border-color: var(--ink); }
 button:disabled { opacity: 0.6; cursor: progress; }
+#setup-begin, #setup-next, #camera-on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+#setup-begin:hover, #setup-next:hover, #camera-on:hover { background: color-mix(in srgb, var(--ink) 85%, var(--ground)); }
 
 /* Camera picture */
-.stage { position: relative; margin-top: 1.5rem; aspect-ratio: 16 / 9; border-radius: 0.5rem; overflow: hidden; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; overflow: hidden; }
 .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stage video { transform: scaleX(-1); } /* The overlay mirrors its own drawing, so its labels stay readable. */
-/* Out of sight, not display:none: browsers without a camera stream for workers read frames from this video. */
-.stage:not(.stage--live), .stage--preview-hidden { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+/* Out of sight, not display:none, which would stop its frames. */
+.frame-source { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 /* Folded sections */
 .fold { border-top: 1px solid var(--line); }
@@ -94,12 +99,22 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .log-list li { display: grid; grid-template-columns: 4rem 1fr auto; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
 .log-list [data-level="face"] .log-what, .log-list [data-level="failed"] .log-what { font-weight: 700; }
 
-.settings { display: grid; gap: 2rem; padding-top: 0.5rem; }
-.group { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.6rem 1.5rem; }
-.group-body { display: grid; gap: 0.8rem; justify-items: start; }
+.item-body { display: grid; gap: 1rem; justify-items: start; padding-top: 0.25rem; }
+.question { font-weight: 500; }
+.question:focus { outline: none; }
+.question + .note { margin-top: -0.6rem; }
+.camera { display: grid; gap: 1rem 1.75rem; width: 100%; align-items: start; justify-items: start; }
+.camera:has(> .stage:not([hidden])) { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
+.camera { grid-template-rows: auto 1fr; }
+.camera > .stage { grid-row: 1 / span 2; }
+.camera > .note { align-self: start; margin-top: -0.4rem; }
+.choice { display: grid; gap: 0.3rem; }
+.choice > .note, .choice > .volume { margin-left: 3.2rem; }
+.camera-off { display: grid; gap: 0.6rem; justify-items: start; }
+:root:not([data-phase="idle"]) .camera-off { display: none; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.25rem; }
 .try { gap: 0.5rem 0.6rem; }
-.extras { display: grid; gap: 0.6rem; padding-left: 3.2rem; }
+.extras { display: grid; gap: 0.6rem; margin-left: 3.2rem; }
 .extras .row { gap: 0.6rem; }
 .hint:empty { display: none; }
 .hint { font-size: 0.9375rem; font-weight: 500; }
@@ -146,7 +161,7 @@ input[type="range"] { width: 9rem; }
 .mode-name { font-weight: 500; }
 
 summary { cursor: pointer; width: fit-content; }
-.settings details[open] > summary { margin-bottom: 0.9rem; }
+.item details[open] > summary { margin-bottom: 0.9rem; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.7rem 1.5rem; align-items: center; }
 .fields small { display: block; font-size: 0.8125rem; color: var(--soft); }
 input[type="number"] {
@@ -165,10 +180,82 @@ input[type="number"] {
 .stats-wide { flex-basis: 100%; overflow-wrap: anywhere; }
 
 footer { padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--soft); }
+footer button { margin: 0 0 0.75rem -1.1rem; }
 footer a, .note a { color: inherit; }
 
+/* First visit: what Argus does, seen from above the desk */
+:root:not([data-setup="new"]) .first-visit,
+:root[data-setup="new"] :is(.fold, .auto-start, #setup-again) { display: none; }
+[data-setup="new"] .now { padding-block: clamp(2rem, 7vh, 4rem) 2.5rem; }
+
+.desk { margin: 0 0 3rem; }
+.desk-drawing { position: relative; container-type: inline-size; font-size: 0.8125rem; color: var(--soft); }
+.desk svg { display: block; width: 100%; border-radius: 0.5rem; background: var(--field); }
+.desk-aisle { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.desk-view { fill: color-mix(in srgb, var(--ink) 9%, transparent); transition: fill 0.3s; }
+.desk[data-seen="true"] .desk-view { fill: color-mix(in srgb, #ffb02e 24%, transparent); }
+.desk-furniture { fill: var(--ground); stroke: var(--line); stroke-width: 2; }
+.desk-furniture path { stroke-width: 5; stroke-linecap: round; }
+.desk-screen { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+.desk-camera { fill: var(--field); stroke: var(--ink); stroke-width: 2.5; }
+.desk-person ellipse { fill: var(--soft); }
+.desk-person circle { fill: var(--ink); stroke: var(--field); stroke-width: 2; }
+.desk-visitor { transform: translate(var(--visitor-x, 280px), 253px); }
+.desk-visitor :is(ellipse, circle) { transition: fill 0.3s; }
+.desk[data-seen="false"] .desk-visitor ellipse { fill: var(--edge); }
+.desk[data-seen="false"] .desk-visitor circle { fill: var(--soft); }
+.desk[data-seen="true"] .desk-visitor ellipse { fill: #d98a00; }
+.desk[data-seen="true"] .desk-visitor circle { fill: #9c5f00; }
+.desk-label { position: absolute; line-height: 1; }
+.desk-label--camera { left: 50%; top: 15.5%; transform: translateX(-50%); }
+.desk-label--you { left: 58%; top: 37%; }
+.desk-label--aisle { left: 2.5%; top: 72%; }
+/* The slider lies on the aisle, and its thumb is the person. */
+#desk-visitor { appearance: none; position: absolute; left: 0; top: 68.7%; width: 100%; height: 31.3%; margin: 0; background: none; cursor: grab; touch-action: pan-y; }
+#desk-visitor:active { cursor: grabbing; }
+#desk-visitor::-webkit-slider-thumb { appearance: none; width: 14.286cqi; height: 16cqi; border: 0; background: none; }
+#desk-visitor::-moz-range-thumb { width: 14.286cqi; height: 16cqi; border: 0; background: none; }
+#desk-visitor:focus-visible { outline-offset: -4px; }
+.desk figcaption { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }
+.corner-sample { display: flex; align-items: center; gap: 11px; flex: none; width: 11rem; height: 3.25rem; padding: 0 16px; border-radius: 0.5rem; background: #202124; color: #9aa0a6; font-size: 0.9375rem; font-weight: 500; transition: background-color 0.3s, color 0.3s; }
+.corner-sample::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #6b7176; }
+.corner-sample[data-tone="person"] { background: #4a3413; color: #ffd796; }
+.corner-sample[data-tone="person"]::before { background: #ffb02e; }
+
+@media (min-width: 60rem) {
+  [data-setup="new"] body { max-width: 72rem; }
+  [data-setup="new"] main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 3rem; align-items: center; min-height: calc(100vh - 14rem); }
+}
+
+/* The steps */
+:root:not([data-setup="steps"]) :is(.progress, .setup-nav),
+:root[data-setup="steps"] :is(.fold:not(.item[open]), .auto-start, footer) { display: none; }
+.progress { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: clamp(1rem, 4vh, 3rem) 0 1.75rem; list-style: none; counter-reset: step; color: var(--soft); }
+.progress li { display: flex; align-items: center; gap: 0.6rem; counter-increment: step; }
+.progress li::before { content: counter(step); display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--edge); border-radius: 50%; font-size: 0.875rem; line-height: 1; }
+.progress [aria-current] { color: var(--ink); font-weight: 700; }
+.progress [aria-current]::before { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+[data-setup="steps"] .item { border-top: 0; }
+[data-setup="steps"] .item > summary { display: none; } /* The question says it, and a step does not fold. */
+[data-setup="steps"] .question { font-size: 1.75rem; line-height: 1.3; }
+.setup-nav { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+#setup-skip { margin-left: auto; }
+/* One dark button at a time: first the camera, then on to the next step. */
+[data-phase="idle"] #alert-settings:has(#camera-item[open]) + .setup-nav #setup-next { background: var(--field); border-color: var(--edge); color: inherit; }
+
+/* During the steps the status is one line at the bottom, there only when it has something to say. */
+[data-setup="steps"] main { display: flex; flex-direction: column; }
+[data-setup="steps"] .now { order: 1; padding: 1.75rem 0 0 1.9rem; }
+[data-setup="steps"] .now .headline { font-size: 1.125rem; }
+[data-setup="steps"] .now .detail { margin-top: 0.2rem; font-size: 0.9375rem; }
+[data-setup="steps"]:not([data-phase="failed"]) .actions,
+[data-setup="steps"][data-phase="idle"][data-level="none"] .now { display: none; }
+
 @media (max-width: 36rem) {
-  .group { grid-template-columns: minmax(0, 1fr); }
+  .desk figcaption { flex-wrap: wrap; }
+  .camera:has(> .stage:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .camera > .stage { grid-row: auto; }
+  #setup-skip { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }
