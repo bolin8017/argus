@@ -59,8 +59,12 @@ export function trackCountsAsPerson(t, settings) {
  * @returns {import('../tracker/bytetrack-lite.js').Track | null}
  */
 export function nearestPerson(people) {
-  const area = (t) => (t.x2 - t.x1) * (t.y2 - t.y1);
-  return people.reduce((best, t) => (best && area(best) >= area(t) ? best : t), null);
+  return people.reduce((best, t) => (best && boxArea(best) >= boxArea(t) ? best : t), null);
+}
+
+/** @param {import('../tracker/bytetrack-lite.js').Track} t */
+export function boxArea(t) {
+  return (t.x2 - t.x1) * (t.y2 - t.y1);
 }
 
 /**

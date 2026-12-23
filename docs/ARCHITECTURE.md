@@ -90,6 +90,8 @@ The alert coordinator emits one highest-priority state per tick:
 
 With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `只有你`, `背後有人` and `有人面向螢幕`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
 
+`src/presence/away.js` looks for visits to an empty desk, from time and box size alone: the desk is empty for a minute, someone about as close as the user stays for at least three seconds, and the desk is empty again. Whoever stays five minutes is taken to be the user, back at work. These visits go into the log and the corner window, and raise no alert.
+
 Face alerts use fresh detector samples, not cached boxes, so throttled face detection does not keep a stale face state alive forever.
 
 All alert timing is in milliseconds, never in frames, so a preset behaves the same at 2 and at 30 frames per second:
