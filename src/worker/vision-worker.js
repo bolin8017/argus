@@ -14,7 +14,7 @@
  *   { type: 'ready' } | { type: 'init-failed', message }
  *   { type: 'result', session, tracks, faces, detectMs, faceMs }
  *   { type: 'frame-error', session }      the next frame may be sent
- *   { type: 'stalled', session, message } no result for STALL_SECONDS
+ *   { type: 'stalled', session, cause, message } no result for STALL_SECONDS
  */
 
 import { PersonPipeline } from '../pipeline/person.js';
@@ -109,6 +109,7 @@ setInterval(() => {
   if (quietSeconds < STALL_SECONDS) return;
   postMessage({
     type: 'stalled',
+    cause: lastError ? 'inference' : 'no-frames',
     session,
     message: lastError || `no camera frames for ${STALL_SECONDS} s`,
   });

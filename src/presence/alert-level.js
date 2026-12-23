@@ -14,9 +14,9 @@ export const ALERT_LABELS = {
 
 /** Labels while the user is left out: everything is about other people. */
 export const OTHERS_LABELS = {
-  [ALERT_NONE]: '沒有其他人',
-  [ALERT_PERSON]: '有其他人',
-  [ALERT_FACE]: '偵測到別人的臉',
+  [ALERT_NONE]: '只有你',
+  [ALERT_PERSON]: '背後有人',
+  [ALERT_FACE]: '有人面向螢幕',
 };
 
 const PRIORITY = {

@@ -26,7 +26,7 @@ webcam frame
   -> channels
        sound
        Web Notification
-       visual lamp
+       page color
 ```
 
 Detection runs in a worker because browsers stop a hidden page's video callbacks and animation frames, but not its workers. It looks three times a second (`src/worker/frame-period.js`) to keep an all-day session light: that is enough to notice someone walking up, and the alert timing below does not depend on the rate. Both runtimes use one thread, because more threads finish a frame sooner but burn more CPU in total.
@@ -38,7 +38,7 @@ Detection runs in a worker because browsers stop a hidden page's video callbacks
 
 ### When detection ends on its own
 
-The status line never stays at `running` when nothing is being detected. The page stops the session, shows the reason, sets the lamp and tab title to `偵測中斷`, and uses every enabled alert channel once when:
+The page never claims to be watching when nothing is being detected. It stops the session, shows the problem in the headline, the corner window and the tab title, says what to do about it below the headline, and uses every enabled alert channel once when:
 
 - the camera is disconnected,
 - no result arrives for 10 seconds, whether from missing frames or failing inference,
@@ -47,6 +47,24 @@ The status line never stays at `running` when nothing is being detected. The pag
 After a stall or a crash, the next start loads a fresh worker. WebGPU falls back to WASM the same way: each attempt gets its own worker, because a failed WebGPU start leaves ONNX Runtime unusable in the worker it ran in.
 
 The visible video is CSS-mirrored. Model input stays unmirrored, and the overlay mirrors its draw calls so bounding boxes match the user's view.
+
+## Status and Corner Window
+
+`src/ui/status-view.js` owns everything that shows state: headline, corner window, tab title and tab icon. It combines a phase (`idle`, `starting`, `watching`, `failed`) with the alert level, and writes three attributes on `<html>`:
+
+- `data-phase` and `data-level` are always true.
+- `data-tone` picks the colors. With the color channel off it stays at the phase, so the dot, corner window, tab title and tab icon keep calm while the words still tell the truth.
+
+Amber means people. Red is left out, because Chrome puts a red icon on every tab that uses the camera.
+
+`src/ui/corner-window.js` shows the same state in a Document Picture-in-Picture window while the user looks at something else. While a session runs, the page registers a Media Session handler for `enterpictureinpicture`, and Chrome calls it when the user leaves a tab that is using the camera ([automatic picture-in-picture](https://developer.chrome.com/blog/automatic-picture-in-picture)). Chrome closes the window when the user returns.
+
+- This works on `https://` and `file://` only. On `http://localhost`, open the window with the button, or use a Pages preview.
+- The user has to allow it once. Chrome asks in the first window that opens.
+- The window stays open when detection ends on its own, so that it can say so. Stopping closes it.
+- Chrome sets the smallest size, 240 by 52 CSS pixels plus its own title bar, and picks the corner.
+
+People are marked by box only. The face box is drawn on `tests/face.html`, not in the app, where the label says whether a face is visible.
 
 ## Alert Model
 
@@ -58,7 +76,7 @@ The alert coordinator emits one highest-priority state per tick:
 | 1 | `有人` | A qualifying person is present. |
 | 2 | `偵測到臉` | A fresh face sample qualifies inside a person track. |
 
-With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `沒有其他人`, `有其他人` and `偵測到別人的臉`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
+With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `只有你`, `背後有人` and `有人面向螢幕`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
 
 Face alerts use fresh detector samples, not cached boxes, so throttled face detection does not keep a stale face state alive forever.
 
@@ -95,13 +113,13 @@ argus/
   public/_headers         # Cloudflare Pages COOP/COEP/CORP headers
   wrangler.toml           # Pages output directory and project name
   src/
-    app.js                # Camera, session state, HUD, presence tick
+    app.js                # Camera, session state, presence tick, log and statistics
     worker/               # Detection worker and its page-side engine
     detector/             # ORT loader and YOLO post-processing
     tracker/              # ByteTrack-lite implementation
     pipeline/             # Person and face pipelines
     presence/             # Alert settings, state, coordinator, channels
-    ui/                   # Overlay and display settings
+    ui/                   # Status view, corner window, messages, overlay and styles
   scripts/
     fetch-model.mjs       # Download and verify YOLO weights
     vendor-ort.mjs        # Stage ONNX Runtime Web files

@@ -2,7 +2,7 @@
  * Presence alert coordinator — wires settings, state machine, and channels.
  */
 
-import { loadSettings, saveSettings, DEFAULTS, ALERT_PRESETS } from './settings.js';
+import { loadSettings, saveSettings, DEFAULTS, ALERT_MODE_CUSTOM, ALERT_PRESETS } from './settings.js';
 import { PresenceState, meetsPersonThreshold, nearestPerson, trackCountsAsPerson } from './state.js';
 import { FacePresenceState } from './face-state.js';
 import {
@@ -18,25 +18,30 @@ import { SoundChannel } from './channels/sound.js';
 import {
   fireNotification,
   getNotificationPermission,
-  permissionLabelZh,
   requestNotificationPermission,
 } from './channels/notification.js';
-import { VisualChannel } from './channels/visual.js';
 
 const FAILURE_LABEL = '偵測中斷';
+const PERMISSION_HINTS = {
+  granted: '',
+  default: '開啟時瀏覽器會問你要不要允許。',
+  denied: '瀏覽器擋住了通知。點網址列左邊的圖示，把通知改成允許，再重新整理。',
+  unsupported: '這個瀏覽器不支援系統通知，請改用提示音或變色。',
+};
+/** How long a rehearsed alert stays on screen. */
+const TRY_MS = 3000;
 
 export class PresenceCoordinator {
-  constructor() {
+  /** @param {import('../ui/status-view.js').StatusView | null} [visual] */
+  constructor(visual = null) {
     /** @type {import('./settings.js').AlertSettings} */ this.settings = loadSettings();
     this.state = new PresenceState();
     this.faceState = new FacePresenceState();
     this.alertState = new AlertLevelState();
     this.sound = new SoundChannel();
-    this.visual = new VisualChannel({
-      stage: document.querySelector('.stage'),
-      lamp: document.getElementById('presence-lamp'),
-      text: document.querySelector('#presence-lamp .label'),
-    });
+    this.visual = visual;
+    this._tryTimer = 0;
+    /** What is really there, whatever is on screen. */ this._level = ALERT_NONE;
     this._running = false;
     this._uiBound = false;
   }
@@ -52,7 +57,8 @@ export class PresenceCoordinator {
     const chNotif = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-notification'));
     const chVisual = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ch-visual'));
     const ignoreSelf = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-ignore-self'));
-    const mode = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-mode'));
+    const modes = /** @type {NodeListOf<HTMLInputElement>} */ (panel.querySelectorAll('[name="alert-mode"]'));
+    const customMode = document.getElementById('alert-mode-custom');
     const enter = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-enter'));
     const minPersons = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-min-persons'));
     const interval = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-interval'));
@@ -64,12 +70,12 @@ export class PresenceCoordinator {
     const faceWindow = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-face-window'));
     const faceHits = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-face-hits'));
     const volume = /** @type {HTMLInputElement | null} */ (document.getElementById('alert-volume'));
-    const testBtn = document.getElementById('alert-test-sound');
-    const testEvent = /** @type {HTMLSelectElement | null} */ (document.getElementById('alert-test-event'));
-    const advToggle = document.getElementById('alert-advanced-toggle');
-    const advPanel = document.getElementById('alert-advanced');
     const soundExtras = document.getElementById('alert-sound-extras');
-    const notifHint = document.getElementById('alert-notif-hint');
+
+    for (const el of panel.querySelectorAll('[data-preset]')) {
+      el.textContent = describePreset(ALERT_PRESETS[el.dataset.preset]);
+    }
+    panel.addEventListener('submit', (e) => e.preventDefault());
 
     const applyToForm = () => {
       const s = this.settings;
@@ -77,18 +83,19 @@ export class PresenceCoordinator {
       if (chNotif) chNotif.checked = s.channels.notification;
       if (chVisual) chVisual.checked = s.channels.visual;
       if (ignoreSelf) ignoreSelf.checked = s.ignoreSelf;
-      if (mode) mode.value = s.alertMode;
-      if (enter) enter.value = String(s.enterMs);
+      for (const radio of modes) radio.checked = radio.value === s.alertMode;
+      if (customMode) customMode.hidden = s.alertMode !== ALERT_MODE_CUSTOM;
+      if (enter) enter.value = String(s.enterMs / 1000);
       if (minPersons) minPersons.value = String(s.minPersonCount);
       if (interval) interval.value = String(s.repeatIntervalSec);
       if (confirmedOnly) confirmedOnly.checked = s.useConfirmedOnly;
-      if (minScore) minScore.value = String(s.minScore);
-      if (leave) leave.value = String(s.leaveMs);
-      if (faceWindow) faceWindow.value = String(s.faceWindowMs);
+      if (minScore) minScore.value = String(Math.round(s.minScore * 100));
+      if (leave) leave.value = String(s.leaveMs / 1000);
+      if (faceWindow) faceWindow.value = String(s.faceWindowMs / 1000);
       if (faceHits) faceHits.value = String(s.faceHits);
       if (volume) volume.value = String(s.soundVolume);
       if (soundExtras) soundExtras.hidden = !s.channels.sound;
-      this._refreshStatus(notifHint);
+      this._refreshPermission();
     };
 
     const persist = (partial) => {
@@ -104,7 +111,7 @@ export class PresenceCoordinator {
       persist({ channels: { ...this.settings.channels, notification: enabled } });
       if (enabled && getNotificationPermission() === 'default') {
         await requestNotificationPermission();
-        this._refreshStatus(notifHint);
+        this._refreshPermission();
       }
     });
     chVisual?.addEventListener('change', () => {
@@ -114,18 +121,14 @@ export class PresenceCoordinator {
       persist({ ignoreSelf: ignoreSelf.checked });
       if (!this._running) this._clearVisual();
     });
-    mode?.addEventListener('change', () => {
-      const selected = mode.value;
-      const preset = ALERT_PRESETS[selected];
-      if (preset) {
-        persist({ alertMode: selected, ...preset });
-      } else {
-        persist({ alertMode: 'custom' });
-      }
-    });
+    for (const radio of modes) {
+      radio.addEventListener('change', () => {
+        persist({ alertMode: radio.value, ...ALERT_PRESETS[radio.value] });
+      });
+    }
     // Number fields pass raw text: normalizeSettings() turns an empty field into the default.
     enter?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', enterMs: enter.value });
+      persist({ alertMode: 'custom', enterMs: scaled(enter, 1000) });
     });
     minPersons?.addEventListener('change', () => {
       persist({ alertMode: 'custom', minPersonCount: minPersons.value });
@@ -137,13 +140,13 @@ export class PresenceCoordinator {
       persist({ alertMode: 'custom', useConfirmedOnly: confirmedOnly.checked });
     });
     minScore?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', minScore: minScore.value });
+      persist({ alertMode: 'custom', minScore: scaled(minScore, 0.01) });
     });
     leave?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', leaveMs: leave.value });
+      persist({ alertMode: 'custom', leaveMs: scaled(leave, 1000) });
     });
     faceWindow?.addEventListener('change', () => {
-      persist({ alertMode: 'custom', faceWindowMs: faceWindow.value });
+      persist({ alertMode: 'custom', faceWindowMs: scaled(faceWindow, 1000) });
     });
     faceHits?.addEventListener('change', () => {
       persist({ alertMode: 'custom', faceHits: faceHits.value });
@@ -152,35 +155,17 @@ export class PresenceCoordinator {
       persist({ soundVolume: Number(volume.value) });
     });
 
-    testBtn?.addEventListener('click', async () => {
-      await this.sound.unlock();
-      const level = testEvent?.value === 'face' ? 'face' : 'person';
-      this.sound.play(this.settings.soundVolume, level);
-      this._refreshStatus();
-    });
-
-    advToggle?.addEventListener('click', () => {
-      const open = advPanel?.hidden ?? true;
-      if (advPanel) advPanel.hidden = !open;
-      advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+    for (const button of panel.querySelectorAll('[data-try]')) {
+      button.addEventListener('click', () => this.tryAlert(button.dataset.try));
+    }
 
     applyToForm();
     this._clearVisual();
   }
 
-  _refreshStatus(notifHint = null) {
-    const permEl = document.getElementById('alert-notif-perm');
-    const audioEl = document.getElementById('alert-audio-status');
-    const perm = getNotificationPermission();
-    if (permEl) permEl.textContent = permissionLabelZh(perm);
-    if (audioEl) audioEl.textContent = this.sound.isUnlocked() ? '已解鎖' : '未解鎖';
-
-    const hint = notifHint ?? document.getElementById('alert-notif-hint');
-    if (hint) {
-      const want = this.settings.channels.notification;
-      hint.hidden = !want || perm !== 'denied';
-    }
+  _refreshPermission() {
+    const hint = document.getElementById('alert-notif-hint');
+    if (hint) hint.textContent = PERMISSION_HINTS[getNotificationPermission()];
   }
 
   /** Call directly from the Start click, so audio and notifications can be unlocked. */
@@ -191,16 +176,17 @@ export class PresenceCoordinator {
     if (this.settings.channels.notification && getNotificationPermission() === 'default') {
       await requestNotificationPermission();
     }
-    this._refreshStatus();
+    this._refreshPermission();
   }
 
   /**
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
    * @param {import('../pipeline/face.js').Face[]} faces
-   * @returns {{ selfId: number | null }} the track left out as the user
+   * @returns {{ level: 'none' | 'person' | 'face', label: string, counted: import('../tracker/bytetrack-lite.js').Track[], selfId: number | null }}
+   *   `counted` are the people who can raise an alert; `selfId` is the track left out as the user
    */
   tick(tracks, faces = []) {
-    if (!this._running) return { selfId: null };
+    if (!this._running) return { level: ALERT_NONE, label: this._label(ALERT_NONE), counted: [], selfId: null };
 
     const nowMs = performance.now();
     const people = tracks.filter((track) => trackCountsAsPerson(track, this.settings));
@@ -232,22 +218,48 @@ export class PresenceCoordinator {
       : actualLevel;
     const alertResult = this.alertState.tick(firingLevel, this.settings, nowMs);
 
-    if (this.settings.channels.visual) {
-      this.visual.setState(actualLevel, this._label(actualLevel));
-    } else {
-      this._clearVisual();
-    }
+    // A real alert takes over from one being tried.
+    if (alertResult.fire) this._endTry();
+    this._level = actualLevel;
+    if (!this._tryTimer) this._show(actualLevel);
 
     if (alertResult.fire) this._fireChannels(alertResult.level, this._label(alertResult.level));
-    return { selfId: self?.id ?? null };
+    return { level: actualLevel, label: this._label(actualLevel), counted, selfId: self?.id ?? null };
   }
 
   _label(level) {
     return (this.settings.ignoreSelf ? OTHERS_LABELS : ALERT_LABELS)[level];
   }
 
+  _show(level, opts = {}) {
+    this.visual.setState(level, this._label(level), { colored: this.settings.channels.visual, ...opts });
+  }
+
   _clearVisual() {
-    this.visual.setState(ALERT_NONE, this._label(ALERT_NONE));
+    this._endTry();
+    this._level = ALERT_NONE;
+    this._show(ALERT_NONE);
+  }
+
+  _endTry() {
+    clearTimeout(this._tryTimer);
+    this._tryTimer = 0;
+  }
+
+  /**
+   * Fire one alert through the enabled channels, so it can be tried without a visitor.
+   * @param {'person' | 'face'} level
+   */
+  async tryAlert(level) {
+    this._show(level, { trying: true });
+    this._endTry();
+    this._tryTimer = setTimeout(() => {
+      this._endTry();
+      this._show(this._level);
+    }, TRY_MS);
+    // Last, because this never settles where the browser cannot open an audio device.
+    await this.sound.unlock();
+    this._fireChannels(level, this._label(level));
   }
 
   _fireChannels(level, label) {
@@ -266,7 +278,7 @@ export class PresenceCoordinator {
 
   /** Detection ended on its own: tell the user once through every enabled channel. */
   reportFailure() {
-    if (this.settings.channels.visual) this.visual.setState('failed', FAILURE_LABEL);
+    this.visual.setState('failed', FAILURE_LABEL);
     this._fireChannels('failed', FAILURE_LABEL);
   }
 
@@ -275,12 +287,24 @@ export class PresenceCoordinator {
   }
 }
 
+/** A number field in the unit it is stored in. An empty field stays empty, which means the default. */
+function scaled(input, factor) {
+  return input.value === '' ? '' : Number(input.value) * factor;
+}
+
+/** @param {typeof ALERT_PRESETS.quiet} preset */
+function describePreset({ enterMs, repeatIntervalSec }) {
+  const first = enterMs ? `出現 ${enterMs / 1000} 秒後提醒` : '一出現就提醒';
+  return `${first}，人還在就每 ${repeatIntervalSec} 秒再提醒`;
+}
+
 /** @type {PresenceCoordinator | null} */
 let _singleton = null;
 
-export function getPresenceCoordinator() {
+/** @param {import('../ui/status-view.js').StatusView} visual */
+export function getPresenceCoordinator(visual) {
   if (!_singleton) {
-    _singleton = new PresenceCoordinator();
+    _singleton = new PresenceCoordinator(visual);
     _singleton.bindUI();
   }
   return _singleton;

@@ -20,6 +20,7 @@ async function play({ settings = {}, fps, seconds, peopleAt, personAt, faceAt })
   const coordinator = new PresenceCoordinator();
   coordinator.settings = normalizeSettings({ alertMode: 'standard', ignoreSelf: false, ...settings });
   coordinator.sound = { play: (_volume, level) => alerts.push(level) };
+  coordinator.visual = { setState() {} };
   coordinator._running = true;
 
   const tracker = new ByteTrackLite();
@@ -150,4 +151,20 @@ test('the minimum number of people does not count the user', async () => {
   const second = { ...visitor(no), x1: 0, x2: 200 };
   const two = await play({ settings, fps: 15, seconds: 9, peopleAt: () => [USER, visitor(no), second] });
   assert.deepEqual([one, two], [[], ['person']]);
+});
+
+test('a tried alert ends on its own, even while the models are still loading', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const shown = [];
+  const played = [];
+  const coordinator = new PresenceCoordinator({ setState: (level) => shown.push(level) });
+  coordinator.settings = normalizeSettings({ alertMode: 'standard' });
+  coordinator.sound = { unlock: async () => {}, play: (_volume, level) => played.push(level) };
+
+  await coordinator.onSessionStart();
+  await coordinator.tryAlert('person');
+  t.mock.timers.tick(10_000);
+
+  assert.deepEqual(shown, ['none', 'person', 'none']);
+  assert.deepEqual(played, ['person']);
 });

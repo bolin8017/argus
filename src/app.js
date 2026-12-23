@@ -2,10 +2,10 @@
  * Argus entry point.
  *
  * Wires the start button to the camera, the detection worker, the alert
- * coordinator and the overlay. Detection itself runs in src/worker/, so it goes
+ * coordinator, the status view and the overlay. Detection itself runs in src/worker/, so it goes
  * on while this page is hidden.
  *
- * The status line must never claim more than is true: when detection ends for
+ * The page must never claim more than is true: when detection ends for
  * any reason other than the stop button, fail() says why.
  *
  * Mirror policy: the visible <video> is CSS-mirrored (transform: scaleX(-1)),
@@ -15,16 +15,19 @@
 
 import { DetectionEngine } from './worker/detection-engine.js';
 import { Overlay, EMA } from './ui/overlay.js';
+import { cameraProblem, formatClock, formatDuration, problemFor } from './ui/messages.js';
+import { StatusView } from './ui/status-view.js';
 import { getPresenceCoordinator } from './presence/coordinator.js';
+import { SessionLog } from './presence/session-log.js';
 import {
   bindVideoPreviewToggle,
   isVideoPreviewVisible,
   setSettingsGetter,
 } from './ui/display-settings.js';
 
-const TITLE = document.title;
-
-const presence = getPresenceCoordinator();
+const view = new StatusView();
+const presence = getPresenceCoordinator(view);
+const log = new SessionLog();
 const getUiSettings = bindVideoPreviewToggle();
 setSettingsGetter(getUiSettings);
 
@@ -33,14 +36,20 @@ const els = {
   canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('overlay')),
   startBtn: /** @type {HTMLButtonElement} */ (document.getElementById('start')),
   stopBtn: /** @type {HTMLButtonElement} */ (document.getElementById('stop')),
-  status: document.getElementById('status'),
-    hud: {
-      fps: document.getElementById('hud-fps'),
-      detectMs: document.getElementById('hud-detect-ms'),
-      faceMs: document.getElementById('hud-face-ms'),
-      tracks: document.getElementById('hud-tracks'),
-      backend: document.getElementById('hud-backend'),
-    },
+  startNote: document.getElementById('start-note'),
+  cornerBtn: /** @type {HTMLButtonElement} */ (document.getElementById('corner-open')),
+  previewBtn: /** @type {HTMLButtonElement} */ (document.getElementById('ui-show-video')),
+  stage: /** @type {HTMLElement} */ (document.querySelector('.stage')),
+  logList: document.getElementById('log-list'),
+  logEmpty: document.getElementById('log-empty'),
+  hud: {
+    fps: document.getElementById('hud-fps'),
+    detectMs: document.getElementById('hud-detect-ms'),
+    faceMs: document.getElementById('hud-face-ms'),
+    tracks: document.getElementById('hud-tracks'),
+    backend: document.getElementById('hud-backend'),
+    error: document.getElementById('hud-error'),
+  },
 };
 
 const state = {
@@ -59,19 +68,24 @@ const ema = {
 };
 let lastResultMs = 0;
 
-function setStatus(text, tone = 'info') {
-  if (!els.status) return;
-  els.status.textContent = text;
-  els.status.dataset.tone = tone;
+/** Show the one button that makes sense now, and keep keyboard focus on it. */
+function showButton(button) {
+  const other = button === els.startBtn ? els.stopBtn : els.startBtn;
+  const hadFocus = document.activeElement === other || document.activeElement === document.body;
+  other.hidden = true;
+  button.hidden = false;
+  button.disabled = false;
+  if (hadFocus) button.focus({ preventScroll: true });
 }
 
 async function start() {
   els.startBtn.disabled = true;
-  document.title = TITLE;
+  els.startBtn.textContent = '準備中';
+  els.startNote.hidden = true;
+  view.setPhase('starting', { detail: '請在瀏覽器跳出的視窗裡允許使用攝影機。' });
   // First, while the click still counts as a user gesture for audio and notifications.
   void presence.onSessionStart();
 
-  setStatus('requesting webcam…');
   try {
     state.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -86,8 +100,7 @@ async function start() {
       },
     });
   } catch (err) {
-    console.error(err);
-    endSession(`webcam unavailable: ${err.message ?? err}`, 'error');
+    endWithProblem(cameraProblem(err), err);
     return;
   }
 
@@ -95,56 +108,88 @@ async function start() {
   try {
     els.video.srcObject = state.stream;
     await els.video.play();
-    setStatus('loading models…');
+  } catch (err) {
+    endWithProblem('camera-error', err);
+    return;
+  }
+  els.stage.style.aspectRatio = `${els.video.videoWidth} / ${els.video.videoHeight}`;
+  els.stage.classList.add('stage--live');
+
+  view.setPhase('starting', { detail: '攝影機好了，正在準備約 16 MB 的偵測模型。' });
+  try {
     await engine.load();
   } catch (err) {
-    console.error(err);
-    endSession(`start failed: ${err.message ?? err}`, 'error');
+    endWithProblem('models', err);
     return;
   }
   if (track.readyState === 'ended') {
-    fail('the camera was disconnected');
+    fail('camera-disconnected', 'the camera was disconnected');
     return;
   }
   track.addEventListener('ended', () => {
-    if (state.running && state.stream?.getVideoTracks()[0] === track) fail('the camera was disconnected');
+    if (state.running && state.stream?.getVideoTracks()[0] === track) {
+      fail('camera-disconnected', 'the camera was disconnected');
+    }
   });
 
-  if (els.hud.backend) els.hud.backend.textContent = engine.backend;
+  els.hud.backend.textContent = engine.backend;
   state.overlay = new Overlay(els.canvas, { mirrored: true });
   state.overlay.resizeTo(els.video.videoWidth, els.video.videoHeight);
 
   state.running = true;
-  els.stopBtn.disabled = false;
-  setStatus(engine.keepsRunningHidden ? 'running' : 'running (pauses while this tab is hidden)', 'good');
+  showButton(els.stopBtn);
+  els.previewBtn.hidden = false;
+  els.cornerBtn.hidden = !view.corner.supported;
+  view.setPhase('watching', { detail: awayAdvice(view.corner.follow()) });
   engine.start(els.video, track);
-  showPauseInTitle();
+  showPause();
   startHudTicker();
 }
 
-/** Release everything a session holds and show why it is over. */
-function endSession(status, tone) {
+/** What happens when the user goes to look at something else. */
+function awayAdvice(cornerFollows) {
+  if (!engine.keepsRunningHidden) return '這個瀏覽器切到別的分頁會暫停偵測，請讓這個分頁留在最前面。';
+  if (!cornerFollows) return '可以切到別的分頁，偵測會繼續。';
+  return '去看別的網頁時，螢幕角落會出現小視窗告訴你狀況。瀏覽器第一次會問你，請選「每次造訪時允許」。';
+}
+
+/** Release everything a session holds. The caller says why it is over. */
+function endSession() {
   state.running = false;
   engine.stop();
   for (const t of state.stream?.getTracks() ?? []) t.stop();
   state.stream = null;
   els.video.srcObject = null;
+  els.stage.classList.remove('stage--live');
   clearInterval(hudInterval);
   lastResultMs = 0;
   state.lastTracks = [];
-  if (els.hud.tracks) els.hud.tracks.textContent = '0';
+  els.hud.tracks.textContent = '0';
   state.overlay?.clear();
   presence.stop();
-  els.stopBtn.disabled = true;
-  els.startBtn.disabled = false;
-  setStatus(status, tone);
+  view.corner.unfollow();
+  els.previewBtn.hidden = true;
+  els.cornerBtn.hidden = true;
+  if (log.update('none', '', Date.now())) renderLog();
+  showPause();
+}
+
+/** @param {import('./ui/messages.js').ProblemCause} cause */
+function endWithProblem(cause, err) {
+  console.error('[app]', cause, err);
+  endSession();
+  els.hud.error.textContent = String(err?.message ?? err);
+  els.startBtn.textContent = '重新開始';
+  showButton(els.startBtn);
+  const { headline, help } = problemFor(cause);
+  view.setPhase('failed', { headline, detail: help });
 }
 
 /** Detection ended on its own. Say so everywhere the user might be looking. */
-function fail(reason) {
-  console.error('[app] detection ended:', reason);
-  endSession(`detection stopped: ${reason}`, 'error');
-  document.title = `偵測中斷 - ${TITLE}`;
+function fail(cause, message) {
+  endWithProblem(cause, message);
+  log.addFailure('偵測中斷', Date.now());
+  renderLog();
   presence.reportFailure();
 }
 
@@ -156,51 +201,73 @@ function onResult({ tracks, faces, detectMs, faceMs }) {
   ema.faceMs.push(faceMs);
   state.lastTracks = tracks;
 
-  let selfId = null;
+  let seen;
   try {
-    ({ selfId } = presence.tick(tracks, faces));
+    seen = presence.tick(tracks, faces);
   } catch (err) {
-    fail(`alerting failed: ${err.message ?? err}`);
+    fail('crash', `alerting failed: ${err.message ?? err}`);
     return;
   }
 
-  if (isVideoPreviewVisible()) state.overlay?.drawTracks(tracks, faces, selfId);
-  else state.overlay?.clear();
+  if (log.update(seen.level, seen.label, Date.now())) renderLog();
+  if (isVideoPreviewVisible()) {
+    state.overlay?.drawPeople(tracks, {
+      selfId: seen.selfId,
+      faceIds: new Set(faces.map((face) => face.trackId)),
+    });
+  } else state.overlay?.clear();
+}
+
+function renderLog() {
+  els.logEmpty.hidden = log.entries.length > 0;
+  els.logList.hidden = log.entries.length === 0;
+  els.logList.replaceChildren(
+    ...log.entries.map(({ label, level, start: from, end }) => {
+      const item = document.createElement('li');
+      item.dataset.level = level;
+      const stay = end === null ? '還在' : level === 'failed' ? '' : formatDuration(end - from);
+      for (const [name, text] of [['log-when', formatClock(from)], ['log-what', label], ['log-stay', stay]]) {
+        const cell = document.createElement('span');
+        cell.className = name;
+        cell.textContent = text;
+        item.append(cell);
+      }
+      return item;
+    }),
+  );
 }
 
 let hudInterval = 0;
 function startHudTicker() {
   clearInterval(hudInterval);
   hudInterval = setInterval(() => {
-    if (els.hud.fps) {
-      const v = ema.fps.value;
-      els.hud.fps.textContent = v == null ? '—' : v.toFixed(1);
-    }
-    if (els.hud.detectMs) {
-      const v = ema.detectMs.value;
-      els.hud.detectMs.textContent = v == null ? '—' : v.toFixed(1);
-    }
-    if (els.hud.faceMs) {
-      const v = ema.faceMs.value;
-      els.hud.faceMs.textContent = v == null ? '—' : v.toFixed(1);
-    }
-    if (els.hud.tracks) els.hud.tracks.textContent = String(state.lastTracks.length);
-  }, 100);
+    view.renderDetail();
+    els.hud.fps.textContent = (ema.fps.value ?? 0).toFixed(1);
+    els.hud.detectMs.textContent = (ema.detectMs.value ?? 0).toFixed(1);
+    els.hud.faceMs.textContent = (ema.faceMs.value ?? 0).toFixed(1);
+    els.hud.tracks.textContent = String(state.lastTracks.length);
+  }, 250);
 }
 
 els.startBtn?.addEventListener('click', () => {
   start().catch((err) => console.error('[app] start crashed:', err));
 });
-els.stopBtn?.addEventListener('click', () => endSession('stopped'));
+els.stopBtn?.addEventListener('click', () => {
+  endSession();
+  view.corner.close();
+  els.startBtn.textContent = '開始看守';
+  showButton(els.startBtn);
+  view.setPhase('idle');
+});
 
-// Without background frames, the tab title is the only place a hidden page can say it has paused.
-function showPauseInTitle() {
-  if (!state.running || engine.keepsRunningHidden) return;
-  document.title = document.hidden ? `已暫停 - ${TITLE}` : TITLE;
+els.cornerBtn.addEventListener('click', () => void view.corner.open());
+
+function showPause() {
+  view.setPaused(state.running && !engine.keepsRunningHidden && document.hidden);
 }
-document.addEventListener('visibilitychange', showPauseInTitle);
+document.addEventListener('visibilitychange', showPause);
 
-// Surface unhandled rejections in the UI so testers don't have to open devtools.
+// Keep errors nobody caught where a tester can read them without devtools.
 window.addEventListener('unhandledrejection', (e) => {
-  setStatus(`unhandled: ${e.reason?.message ?? e.reason}`, 'error');
+  els.hud.error.textContent = String(e.reason?.message ?? e.reason);
 });

@@ -44,19 +44,3 @@ export function fireNotification(label = '') {
     console.warn('[presence] notification failed:', err);
   }
 }
-
-/** @param {NotificationPermission | 'unsupported'} perm */
-export function permissionLabelZh(perm) {
-  switch (perm) {
-    case 'granted':
-      return '已允許';
-    case 'denied':
-      return '已拒絕';
-    case 'default':
-      return '尚未詢問';
-    case 'unsupported':
-      return '不支援';
-    default:
-      return String(perm);
-  }
-}
