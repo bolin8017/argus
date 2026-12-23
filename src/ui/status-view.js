@@ -49,6 +49,7 @@ export class StatusView {
     this.hush = '';
     this.coverOpen = false;
     this.paused = false;
+    /** News for the corner window while nobody is there. */ this.notice = '';
     /** The user has seen the visitor. */ this.onAcknowledge = () => {};
     /** The user wants their own screen back. */ this.onUncover = () => {};
     this.render();
@@ -96,6 +97,12 @@ export class StatusView {
     this.render();
   }
 
+  /** @param {string} text empty to take it away */
+  setNotice(text) {
+    this.notice = text;
+    this.render();
+  }
+
   /** Whether a hidden tab has stopped detection, which only its title and the corner window can show. */
   setPaused(paused) {
     this.paused = paused;
@@ -126,14 +133,20 @@ export class StatusView {
 
   _cornerText(someone, headline) {
     if (this.paused) return '已暫停';
-    if (!someone || !this.hush) return headline;
+    if (!someone) return this._showsNotice() ? this.notice : headline;
+    if (!this.hush) return headline;
     // The visitor can read this window too, so with the notes up only its color speaks.
     return this.hush === 'covered' ? 'Argus' : '這次先不提醒';
   }
 
   _cornerAction(someone) {
     if (someone) return this.hush || this.trying ? null : { label: '知道了', run: () => this.onAcknowledge() };
-    return this.coverOpen ? { label: '收起筆記', run: () => this.onUncover() } : null;
+    if (this.coverOpen) return { label: '收起筆記', run: () => this.onUncover() };
+    return this._showsNotice() ? { label: '好', run: () => this.setNotice('') } : null;
+  }
+
+  _showsNotice() {
+    return this.notice !== '' && this.phase === 'watching' && !this.coverOpen;
   }
 
   _headline(someone) {

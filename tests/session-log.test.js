@@ -32,3 +32,14 @@ test('old entries make room for new ones', () => {
   }
   assert.deepEqual(log.entries.map((e) => e.start), [20, 10]);
 });
+
+test('a visit while the user was away does not touch one that is still going on', () => {
+  const log = new SessionLog();
+  log.update('person', 'someone', 1000);
+  log.addAwayVisit('while away', { start: 200, end: 900 });
+  assert.equal(log.update('none', '', 5000), true);
+  assert.deepEqual(log.entries.map((e) => [e.level, e.start, e.end]), [
+    ['away', 200, 900],
+    ['person', 1000, 5000],
+  ]);
+});

@@ -3,7 +3,8 @@
  */
 
 import { loadSettings, saveSettings, DEFAULTS, ALERT_MODE_CUSTOM, ALERT_PRESETS } from './settings.js';
-import { PresenceState, meetsPersonThreshold, nearestPerson, trackCountsAsPerson } from './state.js';
+import { PresenceState, boxArea, meetsPersonThreshold, nearestPerson, trackCountsAsPerson } from './state.js';
+import { AwayWatch } from './away.js';
 import { FacePresenceState } from './face-state.js';
 import {
   ALERT_FACE,
@@ -42,6 +43,7 @@ export class PresenceCoordinator {
     this.state = new PresenceState();
     this.faceState = new FacePresenceState();
     this.alertState = new AlertLevelState();
+    this.awayWatch = new AwayWatch();
     this.sound = new SoundChannel();
     this.cover = new CoverChannel();
     this.visual = visual;
@@ -156,6 +158,7 @@ export class PresenceCoordinator {
     document.getElementById('alert-cover-try')?.addEventListener('click', () => this._probeCover());
     ignoreSelf?.addEventListener('change', () => {
       persist({ ignoreSelf: ignoreSelf.checked });
+      this.awayWatch.reset();
       if (!this._running) this._clearVisual();
     });
     for (const radio of modes) {
@@ -228,16 +231,21 @@ export class PresenceCoordinator {
   /**
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
    * @param {import('../pipeline/face.js').Face[]} faces
-   * @returns {{ level: 'none' | 'person' | 'face', label: string, counted: import('../tracker/bytetrack-lite.js').Track[], selfId: number | null }}
-   *   `counted` are the people who can raise an alert; `selfId` is the track left out as the user
+   * @returns {{ level: 'none' | 'person' | 'face', label: string, counted: import('../tracker/bytetrack-lite.js').Track[], selfId: number | null, awayVisit: { start: number, end: number } | null }}
+   *   `counted` are the people who can raise an alert; `selfId` is the track left out as the user;
+   *   `awayVisit` has just ended, at the desk of a user who was away
    */
   tick(tracks, faces = []) {
-    if (!this._running) return { level: ALERT_NONE, label: this._label(ALERT_NONE), counted: [], selfId: null };
+    if (!this._running) {
+      return { level: ALERT_NONE, label: this._label(ALERT_NONE), counted: [], selfId: null, awayVisit: null };
+    }
 
     const nowMs = performance.now();
     const people = tracks.filter((track) => trackCountsAsPerson(track, this.settings));
     const self = this.settings.ignoreSelf ? nearestPerson(people) : null;
     const counted = people.filter((track) => track !== self);
+    // Only a camera that faces the user knows whether they are there.
+    const awayVisit = this.settings.ignoreSelf ? this.awayWatch.tick(self ? boxArea(self) : 0, Date.now()) : null;
     const personThresholdMet = meetsPersonThreshold(counted, this.settings);
     const personResult = this.state.tick(counted, this.settings, nowMs);
     const qualifyingTrackIds = new Set(counted.map((track) => track.id));
@@ -280,7 +288,7 @@ export class PresenceCoordinator {
     if (!this._tryTimer) this._show(actualLevel);
 
     if (alerting) this._fireChannels(alertResult.level, this._label(alertResult.level));
-    return { level: actualLevel, label: this._label(actualLevel), counted, selfId: self?.id ?? null };
+    return { level: actualLevel, label: this._label(actualLevel), counted, selfId: self?.id ?? null, awayVisit };
   }
 
   /** The user has seen the visitor: stay calm until they leave. */
@@ -358,6 +366,7 @@ export class PresenceCoordinator {
     this.state.reset();
     this.faceState.reset();
     this.alertState.reset();
+    this.awayWatch.reset();
     this._clearVisual();
   }
 

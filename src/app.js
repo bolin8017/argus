@@ -43,6 +43,7 @@ const els = {
   cornerBtn: /** @type {HTMLButtonElement} */ (document.getElementById('corner-open')),
   previewBtn: /** @type {HTMLButtonElement} */ (document.getElementById('ui-show-video')),
   stage: /** @type {HTMLElement} */ (document.querySelector('.stage')),
+  logFold: /** @type {HTMLDetailsElement} */ (document.getElementById('log-fold')),
   logList: document.getElementById('log-list'),
   logEmpty: document.getElementById('log-empty'),
   hud: {
@@ -61,6 +62,8 @@ const state = {
   running: false,
   /** @type {import('./tracker/bytetrack-lite.js').Track[]} */ lastTracks: [],
 };
+
+const AWAY_LABEL = '你不在時有人來過';
 
 const engine = new DetectionEngine({ onResult, onFailure: fail });
 
@@ -216,12 +219,23 @@ function onResult({ tracks, faces, detectMs, faceMs }) {
   }
 
   if (log.update(seen.level, seen.label, Date.now())) renderLog();
+  if (seen.awayVisit) {
+    log.addAwayVisit(AWAY_LABEL, seen.awayVisit);
+    renderLog();
+    showAwayVisit();
+  }
   if (isVideoPreviewVisible()) {
     state.overlay?.drawPeople(tracks, {
       selfId: seen.selfId,
       faceIds: new Set(faces.map((face) => face.trackId)),
     });
   } else state.overlay?.clear();
+}
+
+/** In the corner window, or right in the log when the user can see this page. */
+function showAwayVisit() {
+  if (!document.hidden) els.logFold.open = true;
+  view.setNotice(document.hidden ? AWAY_LABEL : '');
 }
 
 function renderLog() {
@@ -273,7 +287,10 @@ els.cornerBtn.addEventListener('click', () => void view.corner.open());
 function showPause() {
   view.setPaused(state.running && !engine.keepsRunningHidden && document.hidden);
 }
-document.addEventListener('visibilitychange', showPause);
+document.addEventListener('visibilitychange', () => {
+  showPause();
+  if (view.notice) showAwayVisit();
+});
 
 // Keep errors nobody caught where a tester can read them without devtools.
 window.addEventListener('unhandledrejection', (e) => {
