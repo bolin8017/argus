@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>筆記</title>
+    <link rel="icon" href="data:,">
+    <style>
+      :root { color-scheme: light; background: #fff; color: #24292c; }
+      body { margin: 0; }
+      textarea {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 50rem;
+        height: 100vh;
+        margin: 0 auto;
+        padding: 4rem 2rem;
+        border: 0;
+        outline: 0;
+        resize: none;
+        background: none;
+        color: inherit;
+        font: 1.0625rem/1.9 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei UI", system-ui, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <textarea id="notes" aria-label="筆記" spellcheck="false" autofocus></textarea>
+    <script type="module">
+      const KEY = 'argus.notes.v1';
+      const notes = document.getElementById('notes');
+      notes.value = localStorage.getItem(KEY) ?? '';
+      notes.addEventListener('input', () => localStorage.setItem(KEY, notes.value));
+    </script>
+  </body>
+</html>

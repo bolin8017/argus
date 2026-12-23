@@ -12,7 +12,7 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
 const PUBLIC = join(ROOT, 'public');
 
-const COPY_DIRS = ['src', 'tests', 'vendor', 'models'];
+const COPY_DIRS = ['src', 'notes', 'tests', 'vendor', 'models'];
 const COPY_FILES = ['index.html'];
 
 async function main() {

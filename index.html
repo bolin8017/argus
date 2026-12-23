@@ -56,6 +56,20 @@
                 <label class="switch"><input type="checkbox" role="switch" id="alert-ch-notification" aria-describedby="alert-notif-hint"><span>系統通知</span></label>
                 <span id="alert-notif-hint" class="note"></span>
               </div>
+              <div class="row">
+                <label class="switch"><input type="checkbox" role="switch" id="alert-ch-cover" aria-describedby="cover-note"><span>跳出筆記，蓋住瀏覽器</span></label>
+              </div>
+              <div id="alert-cover-extras" class="extras" hidden>
+                <div class="row">
+                  <select id="alert-cover-level" aria-label="什麼時候蓋住">
+                    <option value="person">背後有人就蓋住</option>
+                    <option value="face">有人面向螢幕才蓋住</option>
+                  </select>
+                  <button type="button" id="alert-cover-try">試試看</button>
+                </div>
+                <p id="alert-cover-hint" class="hint" role="status"></p>
+                <p id="cover-note" class="note">先在<a href="/notes/" target="_blank">筆記</a>裡寫幾行工作內容，看起來會更自然，內容只存在這台電腦。筆記跳出來之後，角落小視窗會保持琥珀色，但文字只寫 Argus；人走了，按小視窗上的「收起筆記」就回到原本的畫面。只蓋得住瀏覽器，蓋不住其他程式。不想出聲，請關掉提示音。</p>
+              </div>
               <div class="row try">
                 <span>先試一次：</span>
                 <button type="button" data-try="person">背後有人</button>

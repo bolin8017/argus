@@ -19,6 +19,7 @@ export class CornerWindow {
     /** @type {Window | null} */ this._window = null;
     this._tone = 'idle';
     this._text = '';
+    /** @type {{ label: string, run: () => void } | null} */ this._action = null;
   }
 
   /**
@@ -51,7 +52,10 @@ export class CornerWindow {
       const status = doc.createElement('p');
       status.setAttribute('role', 'status');
       doc.head.append(css);
-      doc.body.append(status);
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.addEventListener('click', () => this._action?.run());
+      doc.body.append(status, button);
       this._render();
     } catch (err) {
       console.warn('[corner-window] did not open:', err);
@@ -62,11 +66,17 @@ export class CornerWindow {
     this._window?.close();
   }
 
-  /** @param {string} tone see TONES in status-view.js @param {string} text */
-  show(tone, text) {
-    if (tone === this._tone && text === this._text) return;
+  /**
+   * @param {string} tone see TONES in status-view.js
+   * @param {string} text
+   * @param {{ label: string, run: () => void } | null} [action] what the button does
+   */
+  show(tone, text, action = null) {
+    const same = tone === this._tone && text === this._text && action?.label === this._action?.label;
     this._tone = tone;
     this._text = text;
+    this._action = action;
+    if (same) return;
     this._render();
   }
 
@@ -75,6 +85,9 @@ export class CornerWindow {
     const { body } = this._window.document;
     body.dataset.tone = this._tone;
     body.querySelector('p').textContent = this._text;
+    const button = body.querySelector('button');
+    button.hidden = !this._action;
+    button.textContent = this._action?.label ?? '';
   }
 
   _setHandler(handler) {

@@ -71,7 +71,7 @@ button {
   cursor: pointer;
 }
 button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-button.primary, .try button { background: var(--field); border-color: var(--edge); }
+button.primary, .try button, .extras button, select { background: var(--field); border-color: var(--edge); }
 button.primary { font-weight: 500; }
 button.primary:hover, .try button:hover { border-color: var(--ink); }
 button:disabled { opacity: 0.6; cursor: progress; }
@@ -98,6 +98,11 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .group-body { display: grid; gap: 0.8rem; justify-items: start; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.25rem; }
 .try { gap: 0.5rem 0.6rem; }
+.extras { display: grid; gap: 0.6rem; padding-left: 3.2rem; }
+.extras .row { gap: 0.6rem; }
+.hint:empty { display: none; }
+.hint { font-size: 0.9375rem; font-weight: 500; }
+select { min-height: 2.75rem; padding: 0.4rem 0.7rem; font: inherit; font-size: 0.9375rem; color: inherit; border: 1px solid var(--edge); border-radius: 0.5rem; }
 
 .switch { display: inline-flex; align-items: center; gap: 0.7rem; cursor: pointer; }
 [role="switch"] {
@@ -157,7 +162,7 @@ input[type="number"] {
 .stats-wide { flex-basis: 100%; overflow-wrap: anywhere; }
 
 footer { padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--soft); }
-footer a { color: inherit; }
+footer a, .note a { color: inherit; }
 
 @media (max-width: 36rem) {
   .group { grid-template-columns: minmax(0, 1fr); }

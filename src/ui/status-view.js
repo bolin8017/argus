@@ -46,7 +46,11 @@ export class StatusView {
     this.label = '';
     this.colored = true;
     this.trying = false;
+    this.hush = '';
+    this.coverOpen = false;
     this.paused = false;
+    /** The user has seen the visitor. */ this.onAcknowledge = () => {};
+    /** The user wants their own screen back. */ this.onUncover = () => {};
     this.render();
   }
 
@@ -66,14 +70,18 @@ export class StatusView {
    * The visual alert channel.
    * @param {'none' | 'person' | 'face' | 'failed'} level
    * @param {string} label
-   * @param {{ colored?: boolean, trying?: boolean }} [opts] `trying` marks a rehearsal without a visitor
+   * @param {{ colored?: boolean, trying?: boolean, hush?: '' | 'quiet' | 'covered', coverOpen?: boolean }} [opts]
+   *   `trying` marks a rehearsal without a visitor. `hush` means the user has acknowledged the
+   *   visitor (`quiet`), or that notes cover the browser (`covered`).
    */
-  setState(level, label, { colored = true, trying = false } = {}) {
+  setState(level, label, { colored = true, trying = false, hush = '', coverOpen = false } = {}) {
     if (
       level === this.level &&
       label === this.label &&
       colored === this.colored &&
-      trying === this.trying
+      trying === this.trying &&
+      hush === this.hush &&
+      coverOpen === this.coverOpen
     ) {
       return;
     }
@@ -83,6 +91,8 @@ export class StatusView {
     this.label = label;
     this.colored = colored;
     this.trying = trying;
+    this.hush = hush;
+    this.coverOpen = coverOpen;
     this.render();
   }
 
@@ -94,7 +104,7 @@ export class StatusView {
 
   render() {
     const someone = this.level === 'person' || this.level === 'face';
-    const shownLevel = someone && this.colored ? this.level : 'none';
+    const shownLevel = someone && this.colored && this.hush !== 'quiet' ? this.level : 'none';
     const tone = shownLevel === 'none' ? this.phase : shownLevel;
     this.root.dataset.phase = this.phase;
     this.root.dataset.level = this.level;
@@ -102,7 +112,7 @@ export class StatusView {
     const headline = this._headline(someone);
     setText(this.headline, headline);
     this.renderDetail();
-    this.corner.show(tone, this.paused ? '已暫停' : headline);
+    this.corner.show(tone, this._cornerText(someone, headline), this._cornerAction(someone));
 
     const title = this._title(shownLevel);
     if (this.doc.title !== title) this.doc.title = title;
@@ -112,6 +122,18 @@ export class StatusView {
   /** The line under the headline. Call every second or so: it counts time. */
   renderDetail() {
     setText(this.detail, this._detail());
+  }
+
+  _cornerText(someone, headline) {
+    if (this.paused) return '已暫停';
+    if (!someone || !this.hush) return headline;
+    // The visitor can read this window too, so with the notes up only its color speaks.
+    return this.hush === 'covered' ? 'Argus' : '這次先不提醒';
+  }
+
+  _cornerAction(someone) {
+    if (someone) return this.hush || this.trying ? null : { label: '知道了', run: () => this.onAcknowledge() };
+    return this.coverOpen ? { label: '收起筆記', run: () => this.onUncover() } : null;
   }
 
   _headline(someone) {
@@ -126,7 +148,8 @@ export class StatusView {
     if (this.phase === 'idle') return this.idleDetail;
     if (this.phase !== 'watching') return this.phaseDetail;
     if (this.level !== 'none') {
-      return `${formatClock(this.levelSince)} 出現，已經 ${formatDuration(Date.now() - this.levelSince)}。`;
+      const since = `${formatClock(this.levelSince)} 出現，已經 ${formatDuration(Date.now() - this.levelSince)}。`;
+      return this.hush === 'quiet' ? `${since}這次先不提醒，人離開後恢復。` : since;
     }
     return `看守中，已經 ${formatDuration(Date.now() - this.phaseSince)}。${this.phaseDetail}`;
   }

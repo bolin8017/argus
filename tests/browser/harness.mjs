@@ -22,8 +22,11 @@ export async function startServer() {
   return { url, stop: () => child.kill() };
 }
 
-/** @param {string} [webcam] file in tests/fixtures/ that plays as the webcam */
-export async function launchChrome(webcam = 'webcam-person.mjpeg') {
+/**
+ * @param {string} [webcam] file in tests/fixtures/ that plays as the webcam
+ * @param {{ blockPopups?: boolean }} [opts] Puppeteer allows pop-ups; Chrome blocks them until the user allows them
+ */
+export async function launchChrome(webcam = 'webcam-person.mjpeg', { blockPopups = false } = {}) {
   const video = fileURLToPath(new URL(`../fixtures/${webcam}`, import.meta.url));
   return puppeteer.launch({
     channel: 'chrome',
@@ -39,6 +42,7 @@ export async function launchChrome(webcam = 'webcam-person.mjpeg') {
       '--disable-background-timer-throttling',
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',
+      ...(blockPopups ? ['--disable-popup-blocking'] : []),
     ],
   });
 }
@@ -102,7 +106,13 @@ export async function startDetecting(page) {
 export const readCorner = (page) =>
   page.evaluate(() => {
     const body = window.documentPictureInPicture.window?.document.body;
-    return body ? { tone: body.dataset.tone, text: body.textContent } : null;
+    if (!body) return null;
+    const button = body.querySelector('button');
+    return {
+      tone: body.dataset.tone,
+      text: body.querySelector('p').textContent,
+      button: button.hidden ? '' : button.textContent,
+    };
   });
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

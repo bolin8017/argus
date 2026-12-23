@@ -53,7 +53,8 @@ export const ALERT_MODES = [
 
 /**
  * @typedef {object} AlertSettings
- * @property {{ sound: boolean, notification: boolean, visual: boolean }} channels
+ * @property {{ sound: boolean, notification: boolean, visual: boolean, cover: boolean }} channels
+ * @property {'person' | 'face'} coverLevel what it takes to cover the browser
  * @property {'quiet' | 'standard' | 'sensitive' | 'custom'} alertMode
  * @property {number} enterMs how long someone must be seen before they count as present
  * @property {boolean} ignoreSelf leave the person nearest the camera out: that is the user
@@ -74,7 +75,9 @@ export const DEFAULTS = {
     sound: true,
     notification: false,
     visual: true,
+    cover: false,
   },
+  coverLevel: 'person',
   alertMode: ALERT_MODE_STANDARD,
   ignoreSelf: true,
   enterMs: STANDARD_PRESET.enterMs,
@@ -127,7 +130,9 @@ export function normalizeSettings(raw) {
       sound: bool(ch.sound, DEFAULTS.channels.sound),
       notification: bool(ch.notification, DEFAULTS.channels.notification),
       visual: bool(ch.visual, DEFAULTS.channels.visual),
+      cover: bool(ch.cover, DEFAULTS.channels.cover),
     },
+    coverLevel: r.coverLevel === 'face' ? 'face' : DEFAULTS.coverLevel,
     alertMode: baseMode,
     ignoreSelf: bool(r.ignoreSelf, DEFAULTS.ignoreSelf),
     enterMs: clampInt(r.enterMs, 0, 5000, preset.enterMs),

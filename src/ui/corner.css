@@ -8,6 +8,7 @@ body {
   padding: 0 16px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   background: var(--ground);
   color: var(--ink);
   font: 500 15px/1.3 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei UI", system-ui, sans-serif;
@@ -18,4 +19,7 @@ body[data-tone="face"] { --ground: #ffb02e; --ink: #241a07; --dot: #241a07; }
 body[data-tone="failed"] { --ground: #e8eaed; --ink: #202124; --dot: #202124; }
 p { margin: 0; display: flex; align-items: center; gap: 11px; white-space: nowrap; }
 p::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+button { padding: 5px 10px; font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid; border-radius: 6px; cursor: pointer; }
+button:hover { background: color-mix(in srgb, currentcolor 15%, transparent); }
+[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }

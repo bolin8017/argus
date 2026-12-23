@@ -7,6 +7,7 @@ import {
   openApp,
   readCorner,
   readUi,
+  sleep,
   startDetecting,
   startServer,
   waitForUi,
@@ -43,7 +44,7 @@ test('the corner window follows the state until the user stops', async () => {
 
   await page.click('#corner-open'); // a real click: Chrome asks for a user gesture
   await waitForUi(page, () => window.documentPictureInPicture.window?.document.body.dataset.tone === 'face');
-  assert.deepEqual(await readCorner(page), { tone: 'face', text: '有人面向螢幕' });
+  assert.deepEqual(await readCorner(page), { tone: 'face', text: '有人面向螢幕', button: '知道了' });
 
   // It keeps up while another tab is in front, and drops the color when the user turns that off.
   await whileHidden(page, async () => {
@@ -59,6 +60,23 @@ test('the corner window follows the state until the user stops', async () => {
   await page.close();
 });
 
+test('acknowledging a visitor keeps the rest of the visit calm', async () => {
+  const { page, errors } = await openApp(browser, server.url);
+  await startDetecting(page);
+  await page.click('#corner-open');
+  await waitForUi(page, () => window.documentPictureInPicture.window?.document.body.dataset.tone === 'face');
+  await page.evaluate(() => window.documentPictureInPicture.window.document.querySelector('button').click());
+
+  assert.deepEqual(await readCorner(page), { tone: 'watching', text: '這次先不提醒', button: '' });
+  await sleep(1500);
+  const ui = await readUi(page);
+  assert.equal(ui.tone, 'watching');
+  assert.equal(ui.headline, '有人面向螢幕');
+  assert.match(ui.detail, /人離開後恢復/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('the corner window stays to say that detection ended on its own', async () => {
   const { page } = await openApp(browser, server.url);
   await startDetecting(page);
@@ -70,7 +88,7 @@ test('the corner window stays to say that detection ended on its own', async () 
     track.stop();
     track.dispatchEvent(new Event('ended')); // stop() itself does not announce the end
   });
-  assert.deepEqual(await readCorner(page), { tone: 'failed', text: '偵測中斷' });
+  assert.deepEqual(await readCorner(page), { tone: 'failed', text: '偵測中斷', button: '' });
   await page.close();
 });
 
