@@ -62,4 +62,4 @@ npm run vendor:human
 
 ## CI
 
-`.github/workflows/ci.yml` runs `npm ci`, **`npm run build`**, and **`npm run verify:pages`** on pushes and pull requests to `main` / `master`. Optional GitHub → Cloudflare deploy is documented in [`docs/DEPLOY.md`](docs/DEPLOY.md) (`CF_PAGES_ENABLE` and secrets).
+`.github/workflows/ci.yml` runs `npm ci`, `npm test`, **`npm run build`**, **`npm run verify:pages`** and `npm run test:browser` on pushes and pull requests to `main` / `master`. Optional GitHub → Cloudflare deploy is documented in [`docs/DEPLOY.md`](docs/DEPLOY.md) (`CF_PAGES_ENABLE` and secrets).

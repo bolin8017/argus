@@ -26,7 +26,9 @@ async function main() {
   for (const dir of COPY_DIRS) {
     const from = join(ROOT, dir);
     const to = join(DIST, dir);
-    await cp(from, to, { recursive: true, force: true });
+    // From tests/, publish only the manual sanity pages.
+    const filter = dir === 'tests' ? (src) => src === from || src.endsWith('.html') : undefined;
+    await cp(from, to, { recursive: true, force: true, filter });
     console.log(`  + ${dir}/`);
   }
 

@@ -69,6 +69,7 @@ npm run dev                # http://localhost:8765/
 npm test
 npm run build
 npm run verify:pages
+npm run test:browser       # 需要 Chrome，使用假攝影機
 ```
 
 手動檢查頁：
