@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { launchChrome, openApp, readUi, sleep, startDetecting, startServer, waitForUi, whileHidden } from './harness.mjs';
+import { click, launchChrome, openApp, readUi, sleep, startDetecting, startServer, waitForUi, whileHidden } from './harness.mjs';
 
 let server;
 let browser;
@@ -67,5 +67,13 @@ test('pauses honestly in browsers that stop video frames in hidden tabs', async 
   assert.ok(ui.results > from, 'detection resumes when the tab is visible again');
   assert.equal(ui.phase, 'watching');
   assert.equal(ui.title.startsWith('已暫停'), false);
+
+  // A quick restart must not leave the old frame timer running next to the new one.
+  await click(page, '#stop');
+  await startDetecting(page);
+  const restarted = (await readUi(page)).results;
+  await sleep(3000);
+  const results = (await readUi(page)).results - restarted;
+  assert.ok(results <= 11, `${results} results in 3 s: more than three a second`);
   await page.close();
 });

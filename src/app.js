@@ -93,6 +93,8 @@ async function start() {
         // comfortable preview without choking weaker laptops.
         width: { ideal: 1280 },
         height: { ideal: 720 },
+        // Detection uses three frames a second; ten keep the preview watchable.
+        frameRate: { ideal: 10 },
         facingMode: 'user',
       },
     });

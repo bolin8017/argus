@@ -35,7 +35,9 @@ test('keeps detecting while another tab is in front', async () => {
     await sleep(4000);
     const ui = await readUi(page);
     assert.equal(ui.hidden, true);
-    assert.ok(ui.results - from >= 4, `only ${ui.results - from} results in 4 s while hidden`);
+    const results = ui.results - from;
+    assert.ok(results >= 4, `only ${results} results in 4 s while hidden`);
+    assert.ok(results <= 14, `${results} results in 4 s: more than three a second`);
     assert.equal(ui.phase, 'watching');
   });
   assert.deepEqual(errors, []);
