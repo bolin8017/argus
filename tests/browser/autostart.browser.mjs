@@ -30,12 +30,16 @@ test('starts by itself once the user asked for it, with sound and the corner win
       return start.apply(this, args);
     };
     navigator.mediaSession.setActionHandler = (action, handler) => {
-      if (action === 'enterpictureinpicture') window.__onLeave = handler;
+      if (action !== 'enterpictureinpicture') return;
+      window.__onLeave = handler;
+      window.__followedIn ??= document.documentElement.dataset.phase;
     };
   });
   await waitForUi(page, () => document.documentElement.dataset.level === 'face');
   await waitForUi(page, () => window.__tones > 0, 5000);
   assert.equal(await page.evaluate(() => typeof window.__onLeave), 'function');
+  // The user may leave before the models are ready.
+  assert.equal(await page.evaluate(() => window.__followedIn), 'starting');
   assert.equal((await readUi(page)).phase, 'watching');
   assert.deepEqual(errors, []);
   await page.close();
