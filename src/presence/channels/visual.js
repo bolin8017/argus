@@ -4,17 +4,19 @@
 
 export class VisualChannel {
   /**
-   * @param {{ stage?: HTMLElement | null, lamp?: HTMLElement | null }} els
+   * @param {{ stage?: HTMLElement | null, lamp?: HTMLElement | null, text?: HTMLElement | null }} els
    */
   constructor(els = {}) {
     this.stage = els.stage ?? null;
     this.lamp = els.lamp ?? null;
-    this._level = 'none';
+    this.text = els.text ?? null;
+    this._shown = '';
   }
 
   setState(level, label) {
-    if (this._level === level) return;
-    this._level = level;
+    const shown = `${level} ${label}`;
+    if (this._shown === shown) return;
+    this._shown = shown;
     const active = level === 'person' || level === 'face';
     if (this.stage) {
       this.stage.classList.toggle('presence-present', active);
@@ -24,9 +26,6 @@ export class VisualChannel {
       this.lamp.dataset.state = level;
       this.lamp.setAttribute('aria-label', label);
     }
-  }
-
-  clear() {
-    this.setState('none', '無人');
+    if (this.text) this.text.textContent = label;
   }
 }

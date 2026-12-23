@@ -1,7 +1,17 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { click, launchChrome, openApp, readUi, sleep, startServer, waitForUi, whileHidden } from './harness.mjs';
+import {
+  click,
+  launchChrome,
+  openApp,
+  readUi,
+  sleep,
+  startDetecting,
+  startServer,
+  waitForUi,
+  whileHidden,
+} from './harness.mjs';
 
 let server;
 let browser;
@@ -15,10 +25,16 @@ after(async () => {
   server?.stop();
 });
 
-test('detects the person on the webcam and clears the alert on stop', async () => {
+test('the user alone raises no alert until they choose to be counted', async () => {
   const { page, errors } = await openApp(browser, server.url);
 
-  await page.click('#start');
+  await startDetecting(page);
+  await sleep(3000); // every preset would have alerted by now
+  const alone = await readUi(page);
+  assert.equal(alone.tracks, '1');
+  assert.equal(alone.lamp, 'none');
+
+  await click(page, '#alert-ignore-self');
   await waitForUi(page, () => document.getElementById('presence-lamp').dataset.state !== 'none');
   const running = await readUi(page);
   assert.equal(running.status, 'running');

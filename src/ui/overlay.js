@@ -15,6 +15,8 @@ const TRACK_COLORS = [
   '#34d399', '#fb923c', '#60a5fa', '#f87171',
 ];
 
+const SELF_COLOR = '#9aa0a6';
+
 export class Overlay {
   /**
    * @param {HTMLCanvasElement} canvas
@@ -42,8 +44,9 @@ export class Overlay {
   /**
    * @param {import('../tracker/bytetrack-lite.js').Track[]} tracks
    * @param {import('../pipeline/face.js').Face[]} [faces]
+   * @param {number | null} [selfId] track shown as the user, whose face is not marked
    */
-  drawTracks(tracks, faces = []) {
+  drawTracks(tracks, faces = [], selfId = null) {
     const ctx = this.ctx;
     const W = this.canvas.width;
     this.clear();
@@ -59,7 +62,8 @@ export class Overlay {
     ctx.textBaseline = 'top';
 
     for (const t of tracks) {
-      const color = TRACK_COLORS[t.id % TRACK_COLORS.length];
+      const isSelf = t.id === selfId;
+      const color = isSelf ? SELF_COLOR : TRACK_COLORS[t.id % TRACK_COLORS.length];
       ctx.strokeStyle = color;
       const x = t.x1;
       const y = t.y1;
@@ -68,7 +72,7 @@ export class Overlay {
       ctx.setLineDash([]);
       ctx.strokeRect(x, y, w, h);
 
-      const label = `#${t.id}  ${(t.score * 100).toFixed(0)}%`;
+      const label = isSelf ? '你' : `#${t.id}  ${(t.score * 100).toFixed(0)}%`;
       const metrics = ctx.measureText(label);
       const padding = 4;
       const boxH = parseInt(ctx.font, 10) + padding * 2;
@@ -91,7 +95,7 @@ export class Overlay {
       ctx.restore();
     }
 
-    this._drawFaces(ctx, faces);
+    this._drawFaces(ctx, faces.filter((f) => f.trackId !== selfId));
 
     ctx.restore();
   }

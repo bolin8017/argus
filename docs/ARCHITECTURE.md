@@ -58,6 +58,8 @@ The alert coordinator emits one highest-priority state per tick:
 | 1 | `有人` | A qualifying person is present. |
 | 2 | `偵測到臉` | A fresh face sample qualifies inside a person track. |
 
+With `ignoreSelf` on (the default), the largest qualifying box is taken to be the user before any level is computed: it does not count toward the minimum number of people, and its face does not raise the level. The labels become `沒有其他人`, `有其他人` and `偵測到別人的臉`. When a visitor's box is larger than the user's, the two swap roles; the alert still sounds, but the face level then depends on the user's face. Settings saved before this option existed counted the user, so a saved minimum above one is lowered by one on load.
+
 Face alerts use fresh detector samples, not cached boxes, so throttled face detection does not keep a stale face state alive forever.
 
 All alert timing is in milliseconds, never in frames, so a preset behaves the same at 2 and at 30 frames per second:

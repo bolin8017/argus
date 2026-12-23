@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const WEBCAM = fileURLToPath(new URL('../fixtures/webcam-person.mjpeg', import.meta.url));
 
 export async function startServer() {
   const child = spawn(process.execPath, ['server.mjs'], {
@@ -23,14 +22,16 @@ export async function startServer() {
   return { url, stop: () => child.kill() };
 }
 
-export async function launchChrome() {
+/** @param {string} [webcam] file in tests/fixtures/ that plays as the webcam */
+export async function launchChrome(webcam = 'webcam-person.mjpeg') {
+  const video = fileURLToPath(new URL(`../fixtures/${webcam}`, import.meta.url));
   return puppeteer.launch({
     channel: 'chrome',
     headless: true,
     args: [
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
-      `--use-file-for-fake-video-capture=${WEBCAM}`,
+      `--use-file-for-fake-video-capture=${video}`,
       '--mute-audio',
     ],
     // Puppeteer turns background throttling off; keep it on, like a user's browser.
